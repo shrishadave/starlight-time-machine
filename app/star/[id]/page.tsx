@@ -5,7 +5,8 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Heart, Share2, Download, Sparkles, Clock, Thermometer, Gauge, Sun, Zap, Calendar, Star as StarIcon, ArrowRight, Telescope } from 'lucide-react';
-import { getStarById, STARS, type Star } from '@/lib/stars';
+import { getStarById, ALL_STARS, type Star } from '@/lib/stars';
+import { exportStarPdf } from '@/lib/export-pdf';
 import { TIMELINE_EVENTS, CATEGORY_META } from '@/lib/timeline';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
@@ -59,9 +60,13 @@ export default function StarDetailPage() {
   }
 
   async function handleExport() {
-    toast.success('Journey PDF export started');
-    // Trigger a print-friendly view
-    setTimeout(() => window.print(), 400);
+    toast.success('Generating PDF information sheet...');
+    try {
+      await exportStarPdf(star!);
+      toast.success('PDF exported successfully');
+    } catch {
+      toast.error('Failed to export PDF');
+    }
   }
 
   return (
@@ -307,7 +312,7 @@ export default function StarDetailPage() {
               <div className="mx-auto max-w-6xl">
                 <h2 className="mb-8 font-display text-3xl font-semibold text-white">Continue the journey</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {STARS.filter((s) => s.id !== star.id).slice(0, 4).map((s, i) => (
+                  {ALL_STARS.filter((s) => s.id !== star.id).slice(0, 4).map((s, i) => (
                     <Link key={s.id} href={`/star/${s.id}`}>
                       <motion.div
                         initial={{ opacity: 0, y: 20 }}

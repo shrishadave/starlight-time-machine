@@ -2,40 +2,132 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star, ArrowRight, Telescope } from 'lucide-react';
+import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star as StarIcon, ArrowRight, Telescope, Image as ImageIcon } from 'lucide-react';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
 import { GlassCard } from '@/components/shared/glass-card';
 import { SectionHeading } from '@/components/shared/section-heading';
-import { getStarById, STARS } from '@/lib/stars';
+import { getStarById, ALL_STARS, type Star } from '@/lib/stars';
 import { toast } from 'sonner';
 
 // NASA gallery — using Pexels stock imagery (space/telescope themed)
 const GALLERY = [
-  { url: 'https://images.pexels.com/photos/110854/pexels-photo-110854.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Deep Field Galaxy', caption: 'Thousands of galaxies in a sliver of sky — each one a city of billions of stars.', source: 'Pexels · Space' },
-  { url: 'https://images.pexels.com/photos/73910/nasa-space-astronaut-spacewalk-73910.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Above the Atmosphere', caption: 'An astronaut floats where starlight arrives unfiltered by Earth\'s air.', source: 'Pexels · NASA' },
-  { url: 'https://images.pexels.com/photos/2156/sky-space-dark-night.jpg?auto=compress&cs=tinysrgb&w=1200', title: 'The Milky Way', caption: 'Our galaxy seen edge-on — the combined glow of a hundred billion stars.', source: 'Pexels · Night Sky' },
-  { url: 'https://images.pexels.com/photos/957061/milky-way-stars-galaxy-night-sky-957061.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Cosmic Dawn', caption: 'Starlight that has traveled for millennia, captured in a single exposure.', source: 'Pexels · Milky Way' },
-  { url: 'https://images.pexels.com/photos/41001/milky-way-stars-galaxy-night-41001.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Stellar Nursery', caption: 'Where new stars are born from collapsing clouds of gas and dust.', source: 'Pexels · Nebula' },
-  { url: 'https://images.pexels.com/photos/1136986/pexels-photo-1136986.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Aurora and Stars', caption: 'Earth\'s atmosphere dances with charged particles under a canopy of ancient light.', source: 'Pexels · Aurora' },
+  { url: 'https://images.pexels.com/photos/110854/pexels-photo-110854.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Deep Field Galaxy', caption: 'Thousands of galaxies in a sliver of sky — each one a city of billions of stars.', source: 'Pexels · Space', credit: 'Pexels Stock Photography' },
+  { url: 'https://images.pexels.com/photos/73910/nasa-space-astronaut-spacewalk-73910.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Above the Atmosphere', caption: 'An astronaut floats where starlight arrives unfiltered by Earth\'s air.', source: 'Pexels · NASA', credit: 'Pexels / NASA Archive' },
+  { url: 'https://images.pexels.com/photos/2156/sky-space-dark-night.jpg?auto=compress&cs=tinysrgb&w=1200', title: 'The Milky Way', caption: 'Our galaxy seen edge-on — the combined glow of a hundred billion stars.', source: 'Pexels · Night Sky', credit: 'Pexels Stock Photography' },
+  { url: 'https://images.pexels.com/photos/957061/milky-way-stars-galaxy-night-sky-957061.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Cosmic Dawn', caption: 'Starlight that has traveled for millennia, captured in a single exposure.', source: 'Pexels · Milky Way', credit: 'Pexels Stock Photography' },
+  { url: 'https://images.pexels.com/photos/41001/milky-way-stars-galaxy-night-41001.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Stellar Nursery', caption: 'Where new stars are born from collapsing clouds of gas and dust.', source: 'Pexels · Nebula', credit: 'Pexels Stock Photography' },
+  { url: 'https://images.pexels.com/photos/1136986/pexels-photo-1136986.jpeg?auto=compress&cs=tinysrgb&w=1200', title: 'Aurora and Stars', caption: 'Earth\'s atmosphere dances with charged particles under a canopy of ancient light.', source: 'Pexels · Aurora', credit: 'Pexels Stock Photography' },
 ];
 
 // AI Cosmic Guide — scripted, no external API
 const GUIDE_INTRO = "I am your cosmic guide. Ask me about any star, and I'll tell you the story hidden in its light.";
 
-interface Message {
-  role: 'guide' | 'user';
-  content: string;
+function formatYear(year: number): string {
+  return year < 0 ? Math.abs(year) + ' BCE' : year + ' CE';
+}
+
+function findStarsInQuery(lower: string): Star[] {
+  return ALL_STARS.filter((s) => lower.includes(s.name.toLowerCase()))
+    .filter((s, i, arr) => arr.findIndex((x) => x.id === s.id) === i);
+}
+
+const QUESTION_KEYWORDS: Record<string, string[]> = {
+  temperature: ['temperature', 'hot', 'cold', 'kelvin', 'warm'],
+  distance: ['distance', 'far', 'light year', 'light-year', 'lightyears', 'parsecs', 'away'],
+  radius: ['radius', 'size', 'big', 'large', 'diameter'],
+  mass: ['mass', 'heavy', 'weigh', 'massive'],
+  luminosity: ['luminosity', 'luminous', 'bright', 'brightness', 'shine'],
+  spectralType: ['spectral', 'spectral type', 'spectral class', 'what type', 'what kind of star'],
+  constellation: ['constellation', 'where is', 'which constellation', 'located'],
+  facts: ['fact', 'facts', 'interesting', 'tell me about', 'about', 'overview', 'story', 'who is', 'what is'],
+  age: ['age', 'old', 'how old', 'years old'],
+  magnitude: ['magnitude', 'apparent', 'absolute magnitude', 'how bright does it look'],
+  color: ['color', 'colour', 'hue', 'what color'],
+  hottest: ['hottest', 'hottest star', 'which star is hottest', 'most hot'],
+  coldest: ['coldest', 'coolest', 'coldest star', 'which star is coldest'],
+  closest: ['closest', 'nearest', 'closest star', 'which star is closest', 'which star is nearest'],
+  brightest: ['brightest', 'which star is brightest', 'most luminous', 'most bright'],
+  largest: ['largest', 'biggest', 'largest star', 'which star is largest', 'biggest star'],
+  compare: ['compare', 'comparison', 'versus', ' vs ', ' vs.', 'difference between', 'which is bigger', 'which is hotter', 'which is closer'],
+};
+
+function detectIntent(lower: string): string {
+  for (const [intent, keywords] of Object.entries(QUESTION_KEYWORDS)) {
+    if (keywords.some((kw) => lower.includes(kw))) return intent;
+  }
+  return 'facts';
 }
 
 function generateGuideResponse(input: string): string {
-  const lower = input.toLowerCase();
-  // Find a matching star
-  const star = STARS.find((s) => lower.includes(s.name.toLowerCase()));
-  if (star) {
-    return `${star.name} sits in the constellation ${star.constellation}, about ${star.distanceLightYears.toLocaleString()} light-years away. ${star.story} It is a ${star.spectralClass} star with a surface temperature of ${star.temperatureKelvin.toLocaleString()} K — ${star.color.toLowerCase()} in hue. ${star.facts[0]}`;
+  const lower = input.toLowerCase().trim();
+  const stars = findStarsInQuery(lower);
+  const intent = detectIntent(lower);
+
+  // Comparison queries
+  if (intent === 'compare' && stars.length >= 2) {
+    const [a, b] = stars;
+    const lines = [
+      `Comparing ${a.name} and ${b.name}:`,
+      ``,
+      `${a.name}: ${a.distanceLightYears} ly, ${a.temperatureKelvin.toLocaleString()} K, ${a.spectralClass}, radius ${a.radiusSolar} R☉, mass ${a.massSolar} M☉.`,
+      `${b.name}: ${b.distanceLightYears} ly, ${b.temperatureKelvin.toLocaleString()} K, ${b.spectralClass}, radius ${b.radiusSolar} R☉, mass ${b.massSolar} M☉.`,
+      ``,
+    ];
+    if (a.temperatureKelvin > b.temperatureKelvin) lines.push(`${a.name} is hotter (${a.temperatureKelvin.toLocaleString()} K vs ${b.temperatureKelvin.toLocaleString()} K).`);
+    else lines.push(`${b.name} is hotter (${b.temperatureKelvin.toLocaleString()} K vs ${a.temperatureKelvin.toLocaleString()} K).`);
+    if (a.distanceLightYears < b.distanceLightYears) lines.push(`${a.name} is closer to Earth (${a.distanceLightYears} ly vs ${b.distanceLightYears} ly).`);
+    else lines.push(`${b.name} is closer to Earth (${b.distanceLightYears} ly vs ${a.distanceLightYears} ly).`);
+    if (a.radiusSolar > b.radiusSolar) lines.push(`${a.name} is physically larger (${a.radiusSolar} R☉ vs ${b.radiusSolar} R☉).`);
+    else lines.push(`${b.name} is physically larger (${b.radiusSolar} R☉ vs ${a.radiusSolar} R☉).`);
+    return lines.join('\n');
   }
+
+  // Superlative queries (hottest, closest, brightest, largest)
+  if (stars.length === 0 && (intent === 'hottest' || intent === 'coldest' || intent === 'closest' || intent === 'brightest' || intent === 'largest')) {
+    let result: Star;
+    let label: string;
+    let unit: string;
+    if (intent === 'hottest') { result = ALL_STARS.reduce((a, b) => a.temperatureKelvin > b.temperatureKelvin ? a : b); label = 'hottest'; unit = `${result.temperatureKelvin.toLocaleString()} K`; }
+    else if (intent === 'coldest') { result = ALL_STARS.reduce((a, b) => a.temperatureKelvin < b.temperatureKelvin ? a : b); label = 'coolest'; unit = `${result.temperatureKelvin.toLocaleString()} K`; }
+    else if (intent === 'closest') { result = ALL_STARS.reduce((a, b) => a.distanceLightYears < b.distanceLightYears ? a : b); label = 'closest'; unit = `${result.distanceLightYears} light-years`; }
+    else if (intent === 'brightest') { result = ALL_STARS.reduce((a, b) => a.apparentMagnitude < b.apparentMagnitude ? a : b); label = 'brightest in our sky'; unit = `apparent magnitude ${result.apparentMagnitude}`; }
+    else { result = ALL_STARS.reduce((a, b) => a.radiusSolar > b.radiusSolar ? a : b); label = 'largest'; unit = `${result.radiusSolar} solar radii`; }
+    return `The ${label} star in our catalog is ${result.name}, in the constellation ${result.constellation}, at ${unit}. It is a ${result.spectralClass} star ${result.distanceLightYears} light-years away. ${result.facts[0]}`;
+  }
+
+  // Single-star specific questions
+  if (stars.length === 1) {
+    const star = stars[0];
+    switch (intent) {
+      case 'temperature':
+        return `${star.name} has a surface temperature of ${star.temperatureKelvin.toLocaleString()} K (${star.color.toLowerCase()} in hue). For context, our Sun is about 5,778 K — so ${star.name} is ${star.temperatureKelvin > 5778 ? 'hotter' : 'cooler'} than the Sun.`;
+      case 'distance':
+        return `${star.name} is ${star.distanceLightYears.toLocaleString()} light-years away (${star.distanceParsecs} parsecs). The light you see tonight left the star in ${formatYear(star.lightDepartureYear)} — it has been traveling for ${star.distanceLightYears.toLocaleString()} years to reach your eye.`;
+      case 'radius':
+        return `${star.name} has a radius of ${star.radiusSolar} solar radii — meaning it is ${star.radiusSolar} times the size of our Sun. ${star.radiusSolar > 100 ? 'It is a true giant.' : star.radiusSolar < 1 ? 'It is a compact star, smaller than the Sun.' : 'It is comparable to or larger than the Sun.'}`;
+      case 'mass':
+        return `${star.name} has a mass of ${star.massSolar} solar masses. ${star.massSolar > 10 ? 'It is a massive star that will burn fast and end spectacularly.' : star.massSolar < 0.5 ? 'It is a low-mass star that will live for hundreds of billions of years.' : 'It is in a similar mass range to the Sun.'}`;
+      case 'luminosity':
+        return `${star.name} shines with ${star.luminositySolar.toLocaleString()} times the luminosity of the Sun. ${star.luminositySolar > 1000 ? 'It is a brilliantly powerful star.' : star.luminositySolar < 0.1 ? 'It is a dim star, far fainter than the Sun.' : 'It is moderately luminous.'}`;
+      case 'spectralType':
+        return `${star.name} is a ${star.spectralClass} star (spectral type ${star.spectralType}). This means it is ${star.color.toLowerCase()} with a surface temperature of about ${star.temperatureKelvin.toLocaleString()} K.`;
+      case 'constellation':
+        return `${star.name} is located in the constellation ${star.constellation} (${star.constellationAbbr}). Its formal designation is ${star.designation}.`;
+      case 'age':
+        return `${star.name} is approximately ${star.ageBillionYears} billion years old. ${star.ageBillionYears > 5 ? 'It is older than the Sun.' : star.ageBillionYears < 1 ? 'It is young by stellar standards.' : 'It is roughly the same age as the Sun.'}`;
+      case 'magnitude':
+        return `${star.name} has an apparent magnitude of ${star.apparentMagnitude} (how bright it looks from Earth) and an absolute magnitude of ${star.absoluteMagnitude} (its true brightness at 10 parsecs).`;
+      case 'color':
+        return `${star.name} appears ${star.color.toLowerCase()} to the eye, with a hex color of ${star.colorHex}. This color comes from its surface temperature of ${star.temperatureKelvin.toLocaleString()} K.`;
+      case 'facts':
+      default:
+        return `${star.name} sits in the constellation ${star.constellation}, about ${star.distanceLightYears.toLocaleString()} light-years away. ${star.story} It is a ${star.spectralClass} star with a surface temperature of ${star.temperatureKelvin.toLocaleString()} K — ${star.color.toLowerCase()} in hue. ${star.facts[0]}`;
+    }
+  }
+
+  // General questions
   if (lower.includes('light') || lower.includes('time') || lower.includes('travel')) {
     return 'Light travels at 299,792 kilometers per second — fast, but finite. So when you look at a star 100 light-years away, you see it as it was 100 years ago. The night sky is not a snapshot; it is a mosaic of different eras, all arriving at your eye at once.';
   }
@@ -43,9 +135,17 @@ function generateGuideResponse(input: string): string {
     return 'Our Milky Way holds over 100 billion stars. The Sun is one of them, orbiting the galactic center every 230 million years. The light from every star you can see tonight has crossed a fraction of that vast spiral to reach you.';
   }
   if (lower.includes('hello') || lower.includes('hi') || lower.includes('start')) {
-    return 'Welcome, traveler. Pick any star from the galaxy and I will tell you what Earth was doing when its light began the journey to you.';
+    return 'Welcome, traveler. Pick any star from the galaxy and I will tell you what Earth was doing when its light began the journey to you. You can ask about a star\'s temperature, distance, size, mass, or ask me to compare two stars.';
   }
-  return 'I can tell you about any star in our catalog — Sirius, Betelgeuse, Vega, Polaris, Rigel, Antares, Aldebaran, Proxima Centauri, Deneb, Arcturus, Altair, or Capella. Ask me about one, or ask about light, time, or the galaxy.';
+  if (stars.length === 0) {
+    return `I can tell you about any of the ${ALL_STARS.length} stars in our catalog. Ask me "What is Sirius\' temperature?" or "How far is Rigel?" or "Compare Sirius and Vega" or "Which star is hottest?" — I understand specific questions, not just names.`;
+  }
+  return `I found ${stars.map((s) => s.name).join(' and ')} in your question. Could you ask more specifically — for example, "What is ${stars[0].name}\'s temperature?" or "How far is ${stars[0].name}?"`;
+}
+
+interface Message {
+  role: 'guide' | 'user';
+  content: string;
 }
 
 function CosmicGuide() {
@@ -172,6 +272,14 @@ function CosmicGuide() {
 
 function NasaGallery() {
   const [active, setActive] = useState(0);
+  const [loaded, setLoaded] = useState<Set<number>>(new Set());
+  const [errors, setErrors] = useState<Set<number>>(new Set());
+
+  const handleLoad = (i: number) => setLoaded((prev) => new Set(prev).add(i));
+  const handleError = (i: number) => setErrors((prev) => new Set(prev).add(i));
+
+  const fallbackBg = 'linear-gradient(135deg, #0a0e23 0%, #1a1a3e 50%, #2d1b4e 100%)';
+
   return (
     <div>
       <div className="relative overflow-hidden rounded-3xl border border-white/10">
@@ -184,13 +292,37 @@ function NasaGallery() {
             transition={{ duration: 0.6 }}
             className="relative aspect-[16/10] w-full"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={GALLERY[active].url} alt={GALLERY[active].title} className="h-full w-full object-cover" />
+            {!loaded.has(active) && !errors.has(active) && (
+              <div className="absolute inset-0 flex items-center justify-center" style={{ background: fallbackBg }}>
+                <div className="flex flex-col items-center gap-3">
+                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-space-gold" />
+                  <p className="text-xs text-white/40">Loading image...</p>
+                </div>
+              </div>
+            )}
+            {errors.has(active) ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ background: fallbackBg }}>
+                <ImageIcon className="h-10 w-10 text-white/20" />
+                <p className="text-sm text-white/40">Image unavailable</p>
+                <p className="text-xs text-white/30">{GALLERY[active].title}</p>
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={GALLERY[active].url}
+                alt={GALLERY[active].title}
+                className="h-full w-full object-cover"
+                loading="lazy"
+                onLoad={() => handleLoad(active)}
+                onError={() => handleError(active)}
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-space-black via-space-black/30 to-transparent" />
             <div className="absolute bottom-0 left-0 right-0 p-6">
               <p className="text-xs uppercase tracking-wider text-space-gold">{GALLERY[active].source}</p>
               <h3 className="mt-1 font-display text-2xl font-semibold text-white">{GALLERY[active].title}</h3>
               <p className="mt-1 max-w-xl text-sm text-white/70">{GALLERY[active].caption}</p>
+              <p className="mt-2 text-[10px] uppercase tracking-wider text-white/30">Credit: {GALLERY[active].credit}</p>
             </div>
           </motion.div>
         </AnimatePresence>
@@ -204,8 +336,24 @@ function NasaGallery() {
               active === i ? 'border-space-gold ring-2 ring-space-gold/40' : 'border-white/10 opacity-60 hover:opacity-100'
             }`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={g.url} alt={g.title} className="h-full w-full object-cover" />
+            {!loaded.has(i) && !errors.has(i) && (
+              <div className="absolute inset-0 animate-pulse" style={{ background: fallbackBg }} />
+            )}
+            {errors.has(i) ? (
+              <div className="flex h-full w-full items-center justify-center" style={{ background: fallbackBg }}>
+                <ImageIcon className="h-4 w-4 text-white/20" />
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={g.url}
+                alt={g.title}
+                className="h-full w-full object-cover"
+                loading="lazy"
+                onLoad={() => handleLoad(i)}
+                onError={() => handleError(i)}
+              />
+            )}
           </button>
         ))}
       </div>
@@ -244,7 +392,7 @@ function SkyVisibility() {
   const moonLabel = moonPhase < 0.03 || moonPhase > 0.97 ? 'New Moon' : moonPhase < 0.5 ? 'Waxing' : moonPhase < 0.53 ? 'Full Moon' : 'Waning';
 
   // Visible stars (just show a sample)
-  const visibleStars = STARS.slice(0, 4);
+  const visibleStars = ALL_STARS.slice(0, 4);
 
   return (
     <GlassCard className="p-6" glow="blue">
@@ -284,7 +432,7 @@ function SkyVisibility() {
         {/* Viewing quality */}
         <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10">
-            <Star className="h-6 w-6 text-emerald-400" />
+            <StarIcon className="h-6 w-6 text-emerald-400" />
           </div>
           <div>
             <p className="text-xs uppercase tracking-wider text-white/40">Viewing quality</p>
@@ -351,7 +499,7 @@ export default function AboutPage() {
       <section className="relative px-6 py-12">
         <div className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { value: '12', label: 'Featured stars', icon: Star },
+            { value: String(ALL_STARS.length), label: 'Featured stars', icon: StarIcon },
             { value: '5,500+', label: 'Years of history', icon: Telescope },
             { value: '40', label: 'Timeline events', icon: Sparkles },
             { value: '∞', label: 'Photons per night', icon: Sun },

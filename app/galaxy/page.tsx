@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { Star as StarIcon, X, ArrowRight, RotateCcw, ZoomIn, Info } from 'lucide-react';
-import { STARS, type Star } from '@/lib/stars';
+import { ALL_STARS, type Star } from '@/lib/stars';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
@@ -22,7 +22,7 @@ interface StarPoint {
 
 function useGalaxyStars(): StarPoint[] {
   return useMemo(() => {
-    return STARS.map((s) => {
+    return ALL_STARS.map((s) => {
       const [x, y, z] = s.position;
       return {
         star: s,
@@ -238,6 +238,22 @@ function GalaxyCanvas({ selectedId, onSelect }: { selectedId: string | null; onS
 export default function GalaxyPage() {
   const router = useRouter();
   const [selected, setSelected] = useState<Star | null>(null);
+  const [search, setSearch] = useState('');
+  const [filterType, setFilterType] = useState<string>('all');
+
+  const constellations = useMemo(() => {
+    const set = new Set(ALL_STARS.map((s) => s.constellation));
+    return ['all', ...Array.from(set).sort()];
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    return ALL_STARS.filter((s) => {
+      const matchesSearch = !q || s.name.toLowerCase().includes(q) || s.constellation.toLowerCase().includes(q) || s.designation.toLowerCase().includes(q) || s.spectralClass.toLowerCase().includes(q);
+      const matchesType = filterType === 'all' || s.constellation === filterType;
+      return matchesSearch && matchesType;
+    });
+  }, [search, filterType]);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-space-black">
@@ -253,13 +269,13 @@ export default function GalaxyPage() {
             transition={{ duration: 0.6 }}
           >
             <span className="inline-flex items-center gap-2 rounded-full border border-space-gold/20 bg-space-gold/5 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.2em] text-space-gold">
-              Interactive 3D
+              Interactive 3D · {ALL_STARS.length} Stars
             </span>
             <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">
               The <span className="text-gradient-aurora">Galaxy</span> Explorer
             </h1>
             <p className="mt-3 max-w-2xl text-white/60">
-              Drag to rotate. Scroll to zoom. Click any glowing star to fly toward it and travel through its light.
+              Drag to rotate. Scroll to zoom. Click any glowing star to fly toward it and travel through its light. Search {ALL_STARS.length} stars across {constellations.length - 1} constellations.
             </p>
           </motion.div>
         </div>
@@ -279,36 +295,67 @@ export default function GalaxyPage() {
         </div>
       </div>
 
-      {/* Star list */}
+      {/* Star list with search */}
       <div className="relative z-10 px-6 py-16">
         <div className="mx-auto max-w-6xl">
-          <h2 className="mb-6 font-display text-2xl font-semibold text-white">All featured stars</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {STARS.map((star, i) => (
-              <motion.button
-                key={star.id}
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.04 }}
-                onClick={() => setSelected(star)}
-                className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
-                  selected?.id === star.id
-                    ? 'border-space-gold/40 bg-space-gold/10'
-                    : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
-                }`}
-              >
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: star.colorHex, boxShadow: `0 0 10px ${star.colorHex}` }}
+          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="font-display text-2xl font-semibold text-white">All featured stars</h2>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative">
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search stars, constellations..."
+                  className="w-full rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white placeholder:text-white/40 focus:border-space-gold/40 focus:outline-none sm:w-64"
                 />
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-white">{star.name}</p>
-                  <p className="text-xs text-white/40">{star.constellation} · {star.distanceLightYears} ly</p>
-                </div>
-              </motion.button>
-            ))}
+              </div>
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white focus:border-space-gold/40 focus:outline-none"
+              >
+                {constellations.map((c) => (
+                  <option key={c} value={c} className="bg-space-deep">
+                    {c === 'all' ? 'All constellations' : c}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+          <p className="mb-4 text-xs text-white/40">Showing {filtered.length} of {ALL_STARS.length} stars</p>
+          {filtered.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <StarIcon className="h-8 w-8 text-white/20" />
+              <p className="mt-3 text-white/40">No stars match your search.</p>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {filtered.map((star, i) => (
+                <motion.button
+                  key={star.id}
+                  initial={{ opacity: 0, y: 15 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: Math.min(i * 0.02, 0.4) }}
+                  onClick={() => setSelected(star)}
+                  className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                    selected?.id === star.id
+                      ? 'border-space-gold/40 bg-space-gold/10'
+                      : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
+                  }`}
+                >
+                  <span
+                    className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                    style={{ backgroundColor: star.colorHex, boxShadow: `0 0 10px ${star.colorHex}` }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-sm font-medium text-white">{star.name}</p>
+                    <p className="truncate text-xs text-white/40">{star.constellation} · {star.distanceLightYears} ly</p>
+                  </div>
+                </motion.button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

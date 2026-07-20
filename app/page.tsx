@@ -10,7 +10,7 @@ import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { GlassCard } from '@/components/shared/glass-card';
 import { SectionHeading } from '@/components/shared/section-heading';
-import { STARS, getFeaturedStar } from '@/lib/stars';
+import { ALL_STARS, getFeaturedStar } from '@/lib/stars';
 import { TIMELINE_EVENTS } from '@/lib/timeline';
 
 export default function LandingPage() {
@@ -170,7 +170,7 @@ export default function LandingPage() {
             description="Each star carries light from a different era of human history. Tap one to begin the journey."
           />
           <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {STARS.slice(0, 6).map((star, i) => (
+            {ALL_STARS.slice(0, 6).map((star, i) => (
               <Link key={star.id} href={`/star/${star.id}`}>
                 <GlassCard delay={i * 0.08} hover glow="purple" className="group h-full p-6">
                   <div className="flex items-start justify-between">

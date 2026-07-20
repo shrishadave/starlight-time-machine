@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, X, Plus, Minus, Sparkles, Trophy } from 'lucide-react';
-import { STARS, type Star } from '@/lib/stars';
+import { ALL_STARS, type Star } from '@/lib/stars';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
@@ -84,7 +84,7 @@ function StarPicker({ value, onChange, label }: { value: Star | null; onChange: 
                 <button onClick={() => setOpen(false)} className="text-white/40 hover:text-white"><X className="h-4 w-4" /></button>
               </div>
               <div className="max-h-[60vh] overflow-y-auto p-2">
-                {STARS.map((s) => (
+                {ALL_STARS.map((s) => (
                   <button
                     key={s.id}
                     onClick={() => { onChange(s); setOpen(false); }}
@@ -165,8 +165,8 @@ function MetricRow({ metric, a, b }: { metric: Metric; a: Star; b: Star }) {
 export default function ComparePage() {
   const [aId, setAId] = useState<string | null>('sirius');
   const [bId, setBId] = useState<string | null>('betelgeuse');
-  const a = useMemo(() => STARS.find((s) => s.id === aId) || null, [aId]);
-  const b = useMemo(() => STARS.find((s) => s.id === bId) || null, [bId]);
+  const a = useMemo(() => ALL_STARS.find((s) => s.id === aId) || null, [aId]);
+  const b = useMemo(() => ALL_STARS.find((s) => s.id === bId) || null, [bId]);
 
   return (
     <main className="relative min-h-screen overflow-x-hidden bg-space-black">

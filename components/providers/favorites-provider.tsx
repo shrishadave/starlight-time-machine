@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { STARS, getStarById } from '@/lib/stars';
+import { ALL_STARS, getStarById, type Star } from '@/lib/stars';
 
 interface FavoritesContextValue {
   favorites: string[];
@@ -60,8 +60,11 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     setFavorites((prev) => (isFav ? prev.filter((id) => id !== starId) : [starId, ...prev]));
 
     if (!isSupabaseConfigured()) {
-      const updated = isFav ? favorites.filter((id) => id !== starId) : [starId, ...favorites];
-      localStorage.setItem(LS_FAV_KEY, JSON.stringify(updated));
+      setFavorites((prev) => {
+        const updated = isFav ? prev.filter((id) => id !== starId) : [starId, ...prev];
+        if (typeof window !== 'undefined') localStorage.setItem(LS_FAV_KEY, JSON.stringify(updated));
+        return updated;
+      });
       return;
     }
     try {
@@ -86,8 +89,11 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     setRecentlyViewed((prev) => [starId, ...prev.filter((id) => id !== starId)].slice(0, 12));
 
     if (!isSupabaseConfigured()) {
-      const updated = [starId, ...recentlyViewed.filter((id) => id !== starId)].slice(0, 12);
-      localStorage.setItem(LS_RECENT_KEY, JSON.stringify(updated));
+      setRecentlyViewed((prev) => {
+        const updated = [starId, ...prev.filter((id) => id !== starId)].slice(0, 12);
+        if (typeof window !== 'undefined') localStorage.setItem(LS_RECENT_KEY, JSON.stringify(updated));
+        return updated;
+      });
       return;
     }
     try {
@@ -98,7 +104,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // silent
     }
-  }, [recentlyViewed]);
+  }, []);
 
   return (
     <FavoritesContext.Provider
@@ -117,10 +123,10 @@ export function useFavorites() {
 
 export function useFavoriteStars() {
   const { favorites } = useFavorites();
-  return favorites.map((id) => getStarById(id)).filter(Boolean) as typeof STARS;
+  return favorites.map((id) => getStarById(id)).filter(Boolean) as Star[];
 }
 
 export function useRecentlyViewedStars() {
   const { recentlyViewed } = useFavorites();
-  return recentlyViewed.map((id) => getStarById(id)).filter(Boolean) as typeof STARS;
+  return recentlyViewed.map((id) => getStarById(id)).filter(Boolean) as Star[];
 }

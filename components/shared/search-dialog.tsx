@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Star, TrendingUp, Clock, X, ArrowRight, Sparkles } from 'lucide-react';
-import { STARS, getFeaturedStar, POPULAR_SEARCHES, TRENDING_STARS, type Star as StarType } from '@/lib/stars';
+import { ALL_STARS, getFeaturedStar, POPULAR_SEARCHES, TRENDING_STARS, type Star as StarType } from '@/lib/stars';
 import { useRecentlyViewedStars } from '@/components/providers/favorites-provider';
 
 interface SearchDialogProps {
@@ -34,7 +34,7 @@ export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
   const results = useMemo<StarType[]>(() => {
     if (!query.trim()) return [];
     const q = query.toLowerCase();
-    return STARS.filter(
+    return ALL_STARS.filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.constellation.toLowerCase().includes(q) ||
@@ -157,7 +157,7 @@ export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {TRENDING_STARS.map((name) => {
-                        const star = STARS.find((s) => s.name === name);
+                        const star = ALL_STARS.find((s) => s.name === name);
                         if (!star) return null;
                         return (
                           <button
@@ -179,7 +179,7 @@ export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {POPULAR_SEARCHES.map((name) => {
-                        const star = STARS.find((s) => s.name === name);
+                        const star = ALL_STARS.find((s) => s.name === name);
                         if (!star) return null;
                         return (
                           <button
@@ -202,7 +202,7 @@ export function SearchDialog({ open, onOpenChange }: SearchDialogProps) {
                       </p>
                       <div className="space-y-0.5">
                         {recentSearches.slice(0, 4).map((name) => {
-                          const star = STARS.find((s) => s.name === name);
+                          const star = ALL_STARS.find((s) => s.name === name);
                           if (!star) return null;
                           return (
                             <button
