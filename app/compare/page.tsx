@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, X, Plus, Minus, Sparkles, Trophy } from 'lucide-react';
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { ALL_STARS, type Star } from '@/lib/stars';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
@@ -249,6 +250,33 @@ export default function ComparePage() {
                   <p className="text-xs uppercase tracking-wider text-white/40">Spectral Type</p>
                   <p className="mt-1 font-display text-2xl font-semibold text-white">{b.spectralClass}</p>
                 </div>
+              </div>
+            </GlassCard>
+
+            {/* Radar chart comparison */}
+            <GlassCard className="mb-6 p-6" glow="blue">
+              <h3 className="mb-4 text-center font-display text-lg font-semibold text-white">Stellar profile comparison</h3>
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart data={[
+                    { metric: 'Distance', A: Math.min(a.distanceLightYears / 2000, 100), B: Math.min(b.distanceLightYears / 2000, 100) },
+                    { metric: 'Temperature', A: Math.min(a.temperatureKelvin / 30000, 100), B: Math.min(b.temperatureKelvin / 30000, 100) },
+                    { metric: 'Radius', A: Math.min(Math.log10(a.radiusSolar + 1) / 3, 100), B: Math.min(Math.log10(b.radiusSolar + 1) / 3, 100) },
+                    { metric: 'Mass', A: Math.min(a.massSolar / 50, 100), B: Math.min(b.massSolar / 50, 100) },
+                    { metric: 'Luminosity', A: Math.min(Math.log10(a.luminositySolar + 1) / 6, 100), B: Math.min(Math.log10(b.luminositySolar + 1) / 6, 100) },
+                    { metric: 'Age', A: Math.min(a.ageBillionYears / 15, 100), B: Math.min(b.ageBillionYears / 15, 100) },
+                  ]}>
+                    <PolarGrid stroke="rgba(255,255,255,0.1)" />
+                    <PolarAngleAxis dataKey="metric" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
+                    <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
+                    <Radar name={a.name} dataKey="A" stroke={a.colorHex} fill={a.colorHex} fillOpacity={0.3} strokeWidth={2} />
+                    <Radar name={b.name} dataKey="B" stroke={b.colorHex} fill={b.colorHex} fillOpacity={0.3} strokeWidth={2} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex items-center justify-center gap-6 text-xs">
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: a.colorHex }} /><span className="text-white/60">{a.name}</span></span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: b.colorHex }} /><span className="text-white/60">{b.name}</span></span>
               </div>
             </GlassCard>
 

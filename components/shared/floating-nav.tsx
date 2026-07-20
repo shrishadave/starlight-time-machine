@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { Search, Menu, X, Sparkles, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SearchDialog } from '@/components/shared/search-dialog';
+import { SoundToggle } from '@/components/shared/sound-toggle';
 
 const NAV_ITEMS = [
   { label: 'Home', href: '/' },
@@ -105,6 +106,7 @@ export function FloatingNav() {
               <span className="hidden sm:inline">Search stars</span>
               <kbd className="hidden rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-white/40 sm:inline">⌘K</kbd>
             </button>
+            <SoundToggle />
             <button
               onClick={() => setMobileOpen((v) => !v)}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white lg:hidden"

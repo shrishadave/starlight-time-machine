@@ -11,8 +11,8 @@ import { ALL_STARS, type Star } from '@/lib/stars';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
+import { useSound } from '@/hooks/use-sound';
 
-// Galaxy scale: featured stars positioned in a 10-unit disk
 const SCALE = 6;
 
 interface StarPoint {
@@ -32,8 +32,7 @@ function useGalaxyStars(): StarPoint[] {
   }, []);
 }
 
-// Generate background dust particles
-function GalaxyDust({ count = 4000 }: { count?: number }) {
+function GalaxyDust({ count = 5000 }: { count?: number }) {
   const ref = useRef<THREE.Points>(null);
   const { positions, colors } = useMemo(() => {
     const positions = new Float32Array(count * 3);
@@ -75,42 +74,111 @@ function GalaxyDust({ count = 4000 }: { count?: number }) {
   );
 }
 
-function StarMarker({ point, selected, onClick }: { point: StarPoint; selected: boolean; onClick: () => void }) {
+// Background nebula clouds for atmosphere
+function NebulaHaze() {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (ref.current) ref.current.rotation.y = state.clock.elapsedTime * 0.01;
+  });
+  return (
+    <group ref={ref}>
+      {[
+        { pos: [4, 0.5, -3], color: '#6d28d9', size: 3 },
+        { pos: [-3, -0.5, 2], color: '#1e3a8a', size: 4 },
+        { pos: [0, 1, 4], color: '#c084fc', size: 2.5 },
+      ].map((n, i) => (
+        <mesh key={i} position={n.pos as [number, number, number]}>
+          <sphereGeometry args={[n.size, 16, 16]} />
+          <meshBasicMaterial color={n.color} transparent opacity={0.04} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+// Floating dust drifting through the galaxy
+function FloatingDust({ count = 200 }: { count?: number }) {
+  const ref = useRef<THREE.Points>(null);
+  const { positions, velocities } = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      positions[i3] = (Math.random() - 0.5) * 14;
+      positions[i3 + 1] = (Math.random() - 0.5) * 6;
+      positions[i3 + 2] = (Math.random() - 0.5) * 14;
+      velocities[i3] = (Math.random() - 0.5) * 0.001;
+      velocities[i3 + 1] = (Math.random() - 0.5) * 0.0005;
+      velocities[i3 + 2] = (Math.random() - 0.5) * 0.001;
+    }
+    return { positions, velocities };
+  }, [count]);
+
+  useFrame(() => {
+    if (!ref.current) return;
+    const pos = ref.current.geometry.attributes.position.array as Float32Array;
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      pos[i3] += velocities[i3];
+      pos[i3 + 1] += velocities[i3 + 1];
+      pos[i3 + 2] += velocities[i3 + 2];
+      if (Math.abs(pos[i3]) > 7) velocities[i3] *= -1;
+      if (Math.abs(pos[i3 + 1]) > 3) velocities[i3 + 1] *= -1;
+      if (Math.abs(pos[i3 + 2]) > 7) velocities[i3 + 2] *= -1;
+    }
+    ref.current.geometry.attributes.position.needsUpdate = true;
+  });
+
+  return (
+    <points ref={ref}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial size={0.015} sizeAttenuation color="#a5b4fc" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
+    </points>
+  );
+}
+
+function StarMarker({ point, selected, hovered, onClick, onHover }: { point: StarPoint; selected: boolean; hovered: boolean; onClick: () => void; onHover: (id: string | null) => void }) {
   const ref = useRef<THREE.Mesh>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
   const { star, position } = point;
   const color = new THREE.Color(star.colorHex);
 
   useFrame((state) => {
     if (ref.current) {
       const t = state.clock.elapsedTime;
-      const pulse = selected ? 1.4 + Math.sin(t * 4) * 0.2 : 1 + Math.sin(t * 1.5 + position.x) * 0.15;
+      const twinkle = 0.85 + Math.sin(t * 2 + position.x * 3) * 0.15;
+      const pulse = selected ? 1.4 + Math.sin(t * 4) * 0.2 : (hovered ? 1.25 : 1) * twinkle;
       ref.current.scale.setScalar(pulse);
+    }
+    if (haloRef.current) {
+      const t = state.clock.elapsedTime;
+      const haloPulse = selected ? 0.25 + Math.sin(t * 3) * 0.05 : hovered ? 0.15 : 0.08;
+      (haloRef.current.material as THREE.MeshBasicMaterial).opacity = haloPulse;
     }
   });
 
   return (
     <group position={position}>
-      {/* Glow sprite */}
       <mesh
         ref={ref}
         onClick={(e) => { e.stopPropagation(); onClick(); }}
-        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; }}
-        onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; onHover(star.id); }}
+        onPointerOut={() => { document.body.style.cursor = 'auto'; onHover(null); }}
       >
         <sphereGeometry args={[selected ? 0.18 : 0.1, 16, 16]} />
         <meshBasicMaterial color={color} transparent opacity={selected ? 1 : 0.9} />
       </mesh>
-      {/* Outer halo */}
-      <mesh>
+      <mesh ref={haloRef}>
         <sphereGeometry args={[selected ? 0.4 : 0.22, 16, 16]} />
-        <meshBasicMaterial color={color} transparent opacity={selected ? 0.25 : 0.08} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial color={color} transparent opacity={0.08} blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
-      {/* Label when selected or hovered */}
-      {selected && (
+      {(selected || hovered) && (
         <Html center distanceFactor={8} zIndexRange={[10, 0]} className="pointer-events-none">
           <div className="whitespace-nowrap rounded-lg border border-white/20 bg-space-black/80 px-2.5 py-1 text-center backdrop-blur-md">
             <p className="text-xs font-semibold text-white">{star.name}</p>
-            <p className="text-[10px] text-space-gold">{star.distanceLightYears} ly</p>
+            <p className="text-[10px] text-space-gold">{star.distanceLightYears} ly · {star.spectralClass}</p>
           </div>
         </Html>
       )}
@@ -118,12 +186,10 @@ function StarMarker({ point, selected, onClick }: { point: StarPoint; selected: 
   );
 }
 
-// Constellation lines connecting nearby stars
 function ConstellationLines() {
   const points = useGalaxyStars();
   const lines = useMemo(() => {
     const result: { points: [THREE.Vector3, THREE.Vector3]; key: string }[] = [];
-    // Connect each star to its 2 nearest neighbors
     for (let i = 0; i < points.length; i++) {
       const dists = points
         .map((p, j) => ({ j, d: p.position.distanceTo(points[i].position) }))
@@ -172,7 +238,6 @@ function CameraController({ target, trigger }: { target: THREE.Vector3 | null; t
     }
   });
 
-  // trigger changes when a new star is selected
   useMemo(() => {
     if (target) {
       start.current.copy(camera.position);
@@ -192,6 +257,8 @@ function GalaxyCanvas({ selectedId, onSelect }: { selectedId: string | null; onS
   const controlsRef = useRef<any>(null);
   const [flyTarget, setFlyTarget] = useState<THREE.Vector3 | null>(null);
   const [flyTrigger, setFlyTrigger] = useState(0);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const { play } = useSound();
 
   const handleSelect = useCallback((star: Star) => {
     const p = points.find((pt) => pt.star.id === star.id);
@@ -199,8 +266,9 @@ function GalaxyCanvas({ selectedId, onSelect }: { selectedId: string | null; onS
       setFlyTarget(p.position.clone());
       setFlyTrigger((t) => t + 1);
     }
+    play('click');
     onSelect(star);
-  }, [points, onSelect]);
+  }, [points, onSelect, play]);
 
   return (
     <Canvas
@@ -209,15 +277,20 @@ function GalaxyCanvas({ selectedId, onSelect }: { selectedId: string | null; onS
       gl={{ antialias: true, alpha: true }}
       style={{ background: 'transparent' }}
     >
+      <fog attach="fog" args={['#050816', 10, 30]} />
       <ambientLight intensity={0.5} />
-      <GalaxyDust count={4000} />
+      <GalaxyDust count={5000} />
+      <NebulaHaze />
+      <FloatingDust count={200} />
       <ConstellationLines />
       {points.map((p) => (
         <StarMarker
           key={p.star.id}
           point={p}
           selected={selectedId === p.star.id}
+          hovered={hoveredId === p.star.id}
           onClick={() => handleSelect(p.star)}
+          onHover={setHoveredId}
         />
       ))}
       <CameraController target={flyTarget} trigger={flyTrigger} />
@@ -237,6 +310,7 @@ function GalaxyCanvas({ selectedId, onSelect }: { selectedId: string | null; onS
 
 export default function GalaxyPage() {
   const router = useRouter();
+  const { play } = useSound();
   const [selected, setSelected] = useState<Star | null>(null);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -260,7 +334,6 @@ export default function GalaxyPage() {
       <FloatingNav />
       <StarField density={0.3} parallax={false} className="opacity-40" />
 
-      {/* Header */}
       <div className="relative z-10 px-6 pt-28 pb-6">
         <div className="mx-auto max-w-6xl">
           <motion.div
@@ -281,13 +354,11 @@ export default function GalaxyPage() {
         </div>
       </div>
 
-      {/* 3D Canvas */}
       <div className="relative z-0 h-[70vh] w-full">
         <Suspense fallback={<div className="flex h-full items-center justify-center text-white/40">Loading galaxy...</div>}>
           <GalaxyCanvas selectedId={selected?.id || null} onSelect={setSelected} />
         </Suspense>
 
-        {/* Controls hint */}
         <div className="pointer-events-none absolute bottom-4 left-4 z-10 flex flex-col gap-1.5 text-xs text-white/40">
           <div className="flex items-center gap-2"><RotateCcw className="h-3.5 w-3.5" /> Drag to rotate</div>
           <div className="flex items-center gap-2"><ZoomIn className="h-3.5 w-3.5" /> Scroll to zoom</div>
@@ -295,7 +366,6 @@ export default function GalaxyPage() {
         </div>
       </div>
 
-      {/* Star list with search */}
       <div className="relative z-10 px-6 py-16">
         <div className="mx-auto max-w-6xl">
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -337,14 +407,18 @@ export default function GalaxyPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: Math.min(i * 0.02, 0.4) }}
-                  onClick={() => setSelected(star)}
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => { setSelected(star); play('click'); }}
                   className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                     selected?.id === star.id
                       ? 'border-space-gold/40 bg-space-gold/10'
                       : 'border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10'
                   }`}
                 >
-                  <span
+                  <motion.span
+                    animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
+                    transition={{ duration: 3, repeat: Infinity, delay: i * 0.1 }}
                     className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
                     style={{ backgroundColor: star.colorHex, boxShadow: `0 0 10px ${star.colorHex}` }}
                   />
@@ -359,7 +433,6 @@ export default function GalaxyPage() {
         </div>
       </div>
 
-      {/* Selected star drawer */}
       <AnimatePresence>
         {selected && (
           <motion.div
@@ -415,7 +488,7 @@ export default function GalaxyPage() {
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-white/70">{selected.story}</p>
                 <button
-                  onClick={() => router.push(`/star/${selected.id}`)}
+                  onClick={() => { play('warp'); router.push(`/star/${selected.id}`); }}
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-space-cosmic via-space-nebula to-space-purple px-6 py-3 text-sm font-semibold text-white shadow-[0_0_30px_-8px_rgba(99,102,241,0.6)]"
                 >
                   Begin Journey to {selected.name} <ArrowRight className="h-4 w-4" />

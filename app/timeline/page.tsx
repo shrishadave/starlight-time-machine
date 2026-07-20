@@ -75,11 +75,27 @@ export default function TimelinePage() {
       {/* Timeline */}
       <div ref={scrollRef} className="relative z-10 mx-auto max-w-6xl px-6 pb-32" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
         <div className="relative">
-          {/* Vertical line */}
+          {/* Vertical line - base */}
           <div className="absolute left-[20px] top-0 h-full w-px bg-white/10 sm:left-1/2 sm:-translate-x-1/2">
+            {/* Animated gradient line */}
             <motion.div
               style={{ scaleY: lineScale, transformOrigin: 'top' }}
               className="h-full w-full bg-gradient-to-b from-space-cosmic via-space-nebula to-space-gold"
+            />
+            {/* Light beam following scroll */}
+            <motion.div
+              style={{ top: useTransform(scrollYProgress, [0, 1], ['0%', '100%']) }}
+              className="absolute left-1/2 h-24 w-px -translate-x-1/2 -translate-y-1/2"
+            >
+              <div className="h-full w-full bg-gradient-to-b from-transparent via-white to-transparent" style={{ filter: 'blur(3px)', opacity: 0.6 }} />
+            </motion.div>
+          </div>
+
+          {/* Progress indicator */}
+          <div className="pointer-events-none sticky top-0 z-20 -mb-px h-px">
+            <motion.div
+              style={{ scaleX: scrollYProgress }}
+              className="h-0.5 origin-left bg-gradient-to-r from-space-gold via-space-nebula to-space-cosmic"
             />
           </div>
 

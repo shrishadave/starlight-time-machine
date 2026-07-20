@@ -1,21 +1,53 @@
 'use client';
 
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Heart, Clock, ArrowRight, Star as StarIcon, Sparkles, Trash2 } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Heart, Clock, ArrowRight, Star as StarIcon, Sparkles, Trash2, Search, ArrowDownUp } from 'lucide-react';
 import { useFavorites, useFavoriteStars, useRecentlyViewedStars } from '@/components/providers/favorites-provider';
-import { getFeaturedStar } from '@/lib/stars';
+import { getFeaturedStar, type Star } from '@/lib/stars';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
 import { GlassCard } from '@/components/shared/glass-card';
+import { useSound } from '@/hooks/use-sound';
 import { toast } from 'sonner';
+
+type SortKey = 'name' | 'distance' | 'temperature' | 'age';
 
 export default function FavoritesPage() {
   const favorites = useFavoriteStars();
   const recentlyViewed = useRecentlyViewedStars();
   const { toggleFavorite, loading } = useFavorites();
   const featured = getFeaturedStar();
+  const { play } = useSound();
+
+  const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<SortKey>('name');
+  const [filterType, setFilterType] = useState<string>('all');
+
+  const constellations = useMemo(() => {
+    const set = new Set(favorites.map((s) => s.constellation));
+    return ['all', ...Array.from(set).sort()];
+  }, [favorites]);
+
+  const sortedFiltered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    let result = favorites.filter((s) => {
+      const matchesSearch = !q || s.name.toLowerCase().includes(q) || s.constellation.toLowerCase().includes(q) || s.spectralClass.toLowerCase().includes(q);
+      const matchesType = filterType === 'all' || s.constellation === filterType;
+      return matchesSearch && matchesType;
+    });
+    result = [...result].sort((a, b) => {
+      switch (sortBy) {
+        case 'distance': return a.distanceLightYears - b.distanceLightYears;
+        case 'temperature': return a.temperatureKelvin - b.temperatureKelvin;
+        case 'age': return a.ageBillionYears - b.ageBillionYears;
+        default: return a.name.localeCompare(b.name);
+      }
+    });
+    return result;
+  }, [favorites, search, sortBy, filterType]);
 
   return (
     <main className="relative min-h-screen overflow-x-hidden bg-space-black">
@@ -32,7 +64,7 @@ export default function FavoritesPage() {
               Your <span className="text-gradient-aurora">Favorites</span>
             </h1>
             <p className="mt-3 max-w-2xl text-white/60">
-              The stars you’ve bookmarked and the journeys you’ve taken — saved across sessions.
+              The stars you've bookmarked and the journeys you've taken — saved across sessions.
             </p>
           </motion.div>
         </div>
@@ -83,54 +115,113 @@ export default function FavoritesPage() {
               </div>
             ) : favorites.length === 0 ? (
               <GlassCard className="flex flex-col items-center justify-center p-12 text-center">
-                <Heart className="h-10 w-10 text-white/20" />
-                <p className="mt-4 text-white/60">No favorites yet.</p>
+                <motion.div
+                  animate={{ y: [0, -8, 0], scale: [1, 1.05, 1] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                >
+                  <Heart className="h-12 w-12 text-white/20" />
+                </motion.div>
+                <p className="mt-4 text-lg text-white/60">No favorites yet.</p>
                 <p className="text-sm text-white/40">Open any star and tap the heart to save it here.</p>
                 <Link href="/galaxy">
-                  <button className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-space-cosmic to-space-nebula px-5 py-2.5 text-sm font-semibold text-white">
+                  <motion.button
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-space-cosmic to-space-nebula px-5 py-2.5 text-sm font-semibold text-white"
+                  >
                     Explore the galaxy <ArrowRight className="h-4 w-4" />
-                  </button>
+                  </motion.button>
                 </Link>
               </GlassCard>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {favorites.map((star, i) => (
-                  <motion.div
-                    key={star.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.06 }}
-                  >
-                    <GlassCard hover glow="purple" className="group h-full p-5">
-                      <Link href={`/star/${star.id}`} className="block">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-2">
-                            <motion.span
-                              animate={{ scale: [1, 1.2, 1] }}
-                              transition={{ duration: 3, repeat: Infinity, delay: i * 0.2 }}
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: star.colorHex, boxShadow: `0 0 12px ${star.colorHex}` }}
-                            />
-                            <span className="text-xs uppercase tracking-wider text-white/40">{star.constellation}</span>
-                          </div>
-                          <ArrowRight className="h-4 w-4 text-white/30 transition-transform group-hover:translate-x-1 group-hover:text-white" />
-                        </div>
-                        <h3 className="mt-3 font-display text-2xl font-semibold text-white">{star.name}</h3>
-                        <p className="mt-1 text-xs text-white/50">{star.spectralClass} · {star.distanceLightYears} ly</p>
-                        <p className="mt-3 text-xs text-space-gold">
-                          Light from {star.lightDepartureYear < 0 ? Math.abs(star.lightDepartureYear) + ' BCE' : star.lightDepartureYear}
-                        </p>
-                      </Link>
-                      <button
-                        onClick={() => { toggleFavorite(star.id); toast.success(`Removed ${star.name} from favorites`); }}
-                        className="mt-4 flex items-center gap-1.5 text-xs text-rose-400/70 transition-colors hover:text-rose-400"
-                      >
-                        <Trash2 className="h-3 w-3" /> Remove
-                      </button>
-                    </GlassCard>
-                  </motion.div>
-                ))}
-              </div>
+              <>
+                {/* Search + Sort + Filter controls */}
+                <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search favorites..."
+                      className="w-full rounded-full border border-white/10 bg-white/5 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-white/40 focus:border-space-gold/40 focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ArrowDownUp className="h-4 w-4 text-white/40" />
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortKey)}
+                      className="rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-space-gold/40 focus:outline-none"
+                    >
+                      <option value="name" className="bg-space-deep">Sort: Name</option>
+                      <option value="distance" className="bg-space-deep">Sort: Distance</option>
+                      <option value="temperature" className="bg-space-deep">Sort: Temperature</option>
+                      <option value="age" className="bg-space-deep">Sort: Age</option>
+                    </select>
+                    <select
+                      value={filterType}
+                      onChange={(e) => setFilterType(e.target.value)}
+                      className="rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-space-gold/40 focus:outline-none"
+                    >
+                      {constellations.map((c) => (
+                        <option key={c} value={c} className="bg-space-deep">{c === 'all' ? 'All constellations' : c}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {sortedFiltered.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <StarIcon className="h-8 w-8 text-white/20" />
+                    <p className="mt-3 text-white/40">No favorites match your search.</p>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <AnimatePresence mode="popLayout">
+                      {sortedFiltered.map((star, i) => (
+                        <motion.div
+                          key={star.id}
+                          layout
+                          initial={{ opacity: 0, y: 20, scale: 0.9 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.2 } }}
+                          transition={{ delay: i * 0.04 }}
+                        >
+                          <GlassCard hover glow="purple" className="group h-full p-5">
+                            <Link href={`/star/${star.id}`} className="block">
+                              <div className="flex items-start justify-between">
+                                <div className="flex items-center gap-2">
+                                  <motion.span
+                                    animate={{ scale: [1, 1.2, 1] }}
+                                    transition={{ duration: 3, repeat: Infinity, delay: i * 0.2 }}
+                                    className="h-3 w-3 rounded-full"
+                                    style={{ backgroundColor: star.colorHex, boxShadow: `0 0 12px ${star.colorHex}` }}
+                                  />
+                                  <span className="text-xs uppercase tracking-wider text-white/40">{star.constellation}</span>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-white/30 transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                              </div>
+                              <h3 className="mt-3 font-display text-2xl font-semibold text-white">{star.name}</h3>
+                              <p className="mt-1 text-xs text-white/50">{star.spectralClass} · {star.distanceLightYears} ly</p>
+                              <p className="mt-3 text-xs text-space-gold">
+                                Light from {star.lightDepartureYear < 0 ? Math.abs(star.lightDepartureYear) + ' BCE' : star.lightDepartureYear}
+                              </p>
+                            </Link>
+                            <motion.button
+                              whileHover={{ scale: 1.05 }}
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => { toggleFavorite(star.id); toast.success(`Removed ${star.name} from favorites`); play('click'); }}
+                              className="mt-4 flex items-center gap-1.5 text-xs text-rose-400/70 transition-colors hover:text-rose-400"
+                            >
+                              <Trash2 className="h-3 w-3" /> Remove
+                            </motion.button>
+                          </GlassCard>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </>
             )}
           </section>
 

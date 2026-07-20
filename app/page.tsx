@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useScroll, useTransform } from 'framer-motion';
-import { useRef } from 'react';
+import { motion, useScroll, useTransform, useMotionValue, useSpring } from 'framer-motion';
+import { useRef, useEffect } from 'react';
 import { ArrowRight, Sparkles, Telescope, Star, Clock, Globe2, Rocket, Atom, Users, Landmark, Cpu, Sword } from 'lucide-react';
 import { StarField } from '@/components/shared/star-field';
 import { GalaxyScene } from '@/components/shared/galaxy-scene';
@@ -12,6 +12,7 @@ import { GlassCard } from '@/components/shared/glass-card';
 import { SectionHeading } from '@/components/shared/section-heading';
 import { ALL_STARS, getFeaturedStar } from '@/lib/stars';
 import { TIMELINE_EVENTS } from '@/lib/timeline';
+import { useSound } from '@/hooks/use-sound';
 
 export default function LandingPage() {
   const heroRef = useRef<HTMLDivElement>(null);
@@ -19,6 +20,26 @@ export default function LandingPage() {
   const heroY = useTransform(scrollYProgress, [0, 1], [0, 200]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
   const featured = getFeaturedStar();
+  const { play } = useSound();
+
+  // Mouse parallax
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const springX = useSpring(mouseX, { stiffness: 50, damping: 20 });
+  const springY = useSpring(mouseY, { stiffness: 50, damping: 20 });
+  const heroTextX = useTransform(springX, [-1, 1], [-20, 20]);
+  const heroTextY = useTransform(springY, [-1, 1], [-10, 10]);
+  const planetX = useTransform(springX, [-1, 1], [30, -30]);
+  const planetY = useTransform(springY, [-1, 1], [20, -20]);
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      mouseX.set((e.clientX / window.innerWidth - 0.5) * 2);
+      mouseY.set((e.clientY / window.innerHeight - 0.5) * 2);
+    };
+    window.addEventListener('mousemove', onMove);
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [mouseX, mouseY]);
 
   return (
     <main className="relative min-h-screen overflow-x-hidden bg-space-black">
@@ -31,6 +52,34 @@ export default function LandingPage() {
           <GalaxyScene />
         </motion.div>
 
+        {/* Floating planet */}
+        <motion.div
+          style={{ x: planetX, y: planetY }}
+          className="pointer-events-none absolute right-[10%] top-[15%] z-[1]"
+        >
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 120, repeat: Infinity, ease: 'linear' }}
+            className="relative h-32 w-32 rounded-full bg-gradient-to-br from-space-cosmic/40 via-space-nebula/30 to-space-purple/20"
+            style={{ boxShadow: '0 0 80px -10px rgba(99,102,241,0.3), inset -15px -15px 40px rgba(0,0,0,0.6)' }}
+          >
+            <div className="absolute inset-0 rounded-full opacity-30" style={{ background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4), transparent 50%)' }} />
+          </motion.div>
+        </motion.div>
+
+        {/* Smaller moon */}
+        <motion.div
+          style={{ x: useTransform(springX, [-1, 1], [-40, 40]), y: useTransform(springY, [-1, 1], [-25, 25]) }}
+          className="pointer-events-none absolute left-[8%] bottom-[20%] z-[1]"
+        >
+          <motion.div
+            animate={{ y: [0, -12, 0] }}
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+            className="h-16 w-16 rounded-full bg-gradient-to-br from-space-gold/30 to-amber-700/20"
+            style={{ boxShadow: '0 0 40px -5px rgba(251,191,36,0.2)' }}
+          />
+        </motion.div>
+
         {/* Parallax starfield overlay */}
         <StarField density={0.6} className="z-[1]" />
 
@@ -38,9 +87,9 @@ export default function LandingPage() {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-space-black/40 via-transparent to-space-black z-[2]" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,#050816_85%)] z-[2]" />
 
-        {/* Hero content */}
+        {/* Hero content with mouse parallax */}
         <motion.div
-          style={{ opacity: heroOpacity }}
+          style={{ opacity: heroOpacity, x: heroTextX, y: heroTextY }}
           className="relative z-10 flex h-full flex-col items-center justify-center px-6 text-center"
         >
           <motion.div
@@ -49,7 +98,12 @@ export default function LandingPage() {
             transition={{ duration: 1, delay: 0.3 }}
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 backdrop-blur-md"
           >
-            <Sparkles className="h-3.5 w-3.5 text-space-gold" />
+            <motion.span
+              animate={{ scale: [1, 1.3, 1], opacity: [0.7, 1, 0.7] }}
+              transition={{ duration: 2, repeat: Infinity }}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-space-gold" />
+            </motion.span>
             <span className="text-xs font-medium tracking-wide text-white/80">An interactive cosmic journey</span>
           </motion.div>
 
@@ -61,7 +115,14 @@ export default function LandingPage() {
           >
             Travel Through
             <br />
-            <span className="text-gradient-aurora">Ancient Starlight</span>
+            <motion.span
+              className="text-gradient-aurora inline-block"
+              animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
+              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+              style={{ backgroundSize: '200% 200%' }}
+            >
+              Ancient Starlight
+            </motion.span>
           </motion.h1>
 
           <motion.p
@@ -84,6 +145,7 @@ export default function LandingPage() {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
+                onClick={() => play('click')}
                 className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-space-cosmic via-space-nebula to-space-purple px-7 py-3.5 text-sm font-semibold text-white shadow-[0_0_40px_-8px_rgba(99,102,241,0.6)] transition-all"
               >
                 <span className="absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-white/20 to-transparent" />
@@ -96,6 +158,7 @@ export default function LandingPage() {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
+                onClick={() => play('click')}
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:border-white/30 hover:bg-white/10"
               >
                 <Star className="h-4 w-4 text-space-gold" />
@@ -106,6 +169,7 @@ export default function LandingPage() {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
+                onClick={() => play('click')}
                 className="inline-flex items-center gap-2 rounded-full border border-space-gold/30 bg-space-gold/5 px-7 py-3.5 text-sm font-semibold text-space-gold backdrop-blur-md transition-all hover:border-space-gold/50 hover:bg-space-gold/10"
               >
                 <Sparkles className="h-4 w-4" />
@@ -149,9 +213,15 @@ export default function LandingPage() {
               { icon: Globe2, title: 'Arrive on Earth', text: 'See what was happening on our planet in the exact year those photons began their journey.', color: 'text-space-gold' },
             ].map((step, i) => (
               <GlassCard key={step.title} delay={i * 0.1} hover glow="blue" className="p-8">
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/5">
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  whileInView={{ scale: 1, opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 + 0.2, type: 'spring' }}
+                  className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/5"
+                >
                   <step.icon className={`h-6 w-6 ${step.color}`} />
-                </div>
+                </motion.div>
                 <div className="mb-2 font-mono text-xs text-white/40">Step 0{i + 1}</div>
                 <h3 className="font-display text-xl font-semibold text-white">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-white/60">{step.text}</p>
@@ -219,11 +289,19 @@ export default function LandingPage() {
               { icon: Landmark, label: 'Culture', color: 'text-amber-400' },
               { icon: Rocket, label: 'Space', color: 'text-violet-400' },
               { icon: Users, label: 'People', color: 'text-emerald-400' },
-            ].map((cat) => (
-              <div key={cat.label} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2">
+            ].map((cat, i) => (
+              <motion.div
+                key={cat.label}
+                initial={{ opacity: 0, scale: 0.8 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.05 }}
+                whileHover={{ scale: 1.05 }}
+                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2"
+              >
                 <cat.icon className={`h-4 w-4 ${cat.color}`} />
                 <span className="text-sm text-white/70">{cat.label}</span>
-              </div>
+              </motion.div>
             ))}
           </div>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -239,6 +317,7 @@ export default function LandingPage() {
             <Link href="/timeline">
               <motion.button
                 whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition-all hover:border-white/30"
               >
                 Explore full timeline <ArrowRight className="h-4 w-4" />
@@ -254,7 +333,13 @@ export default function LandingPage() {
           <GlassCard className="relative overflow-hidden p-12 text-center" glow="gold">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(251,191,36,0.08),transparent_70%)]" />
             <div className="relative">
-              <Star className="mx-auto h-10 w-10 text-space-gold animate-pulse-glow" />
+              <motion.div
+                animate={{ scale: [1, 1.1, 1], opacity: [0.7, 1, 0.7] }}
+                transition={{ duration: 3, repeat: Infinity }}
+                className="inline-block"
+              >
+                <Star className="h-10 w-10 text-space-gold" />
+              </motion.div>
               <h2 className="mt-6 font-display text-3xl font-semibold text-white sm:text-4xl">
                 The night sky is the oldest <span className="text-gradient-gold">archive</span> we have.
               </h2>
@@ -265,6 +350,7 @@ export default function LandingPage() {
               <Link href="/galaxy">
                 <motion.button
                   whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
                   className="mt-8 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-space-gold to-amber-500 px-8 py-3.5 text-sm font-semibold text-space-black shadow-[0_0_40px_-8px_rgba(251,191,36,0.6)]"
                 >
                   <Telescope className="h-4 w-4" /> Enter the Galaxy

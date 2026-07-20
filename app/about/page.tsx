@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star as StarIcon, ArrowRight, Telescope, Image as ImageIcon } from 'lucide-react';
+import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star as StarIcon, ArrowRight, Telescope, Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
@@ -152,24 +152,39 @@ function CosmicGuide() {
   const [messages, setMessages] = useState<Message[]>([{ role: 'guide', content: GUIDE_INTRO }]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, typing]);
+  }, [messages, typing, streamingText]);
 
-  function send() {
-    if (!input.trim()) return;
-    const userMsg: Message = { role: 'user', content: input };
+  function send(text: string) {
+    const query = text.trim();
+    if (!query) return;
+    const userMsg: Message = { role: 'user', content: query };
     setMessages((m) => [...m, userMsg]);
     setInput('');
     setTyping(true);
+    setStreamingText('');
     setTimeout(() => {
-      const reply = generateGuideResponse(input);
-      setMessages((m) => [...m, { role: 'guide', content: reply }]);
+      const reply = generateGuideResponse(query);
       setTyping(false);
-    }, 900 + Math.random() * 600);
+      // Stream the response character by character
+      let i = 0;
+      const stream = () => {
+        if (i <= reply.length) {
+          setStreamingText(reply.slice(0, i));
+          i += 2;
+          setTimeout(stream, 15);
+        } else {
+          setMessages((m) => [...m, { role: 'guide', content: reply }]);
+          setStreamingText('');
+        }
+      };
+      stream();
+    }, 600 + Math.random() * 400);
   }
 
   function speakLast() {
@@ -193,17 +208,30 @@ function CosmicGuide() {
     setSpeaking(true);
   }
 
+  const suggestions = [
+    'What is a light-year?',
+    'Which star is closest to Earth?',
+    'Why do stars twinkle?',
+    'How old is the universe?',
+  ];
+
   return (
     <GlassCard className="overflow-hidden" glow="purple">
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          {/* AI Avatar */}
           <motion.div
-            animate={{ scale: [1, 1.2, 1], opacity: [0.7, 1, 0.7] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="h-2.5 w-2.5 rounded-full bg-space-gold"
-          />
-          <span className="text-sm font-semibold text-white">Cosmic Guide</span>
-          <span className="text-xs text-white/40">· AI narrator</span>
+            animate={{ scale: [1, 1.15, 1], rotate: [0, 5, 0] }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+            className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic via-space-nebula to-space-purple"
+          >
+            <Sparkles className="h-4 w-4 text-white" />
+            <div className="absolute inset-0 rounded-full bg-space-nebula/30 blur-md" />
+          </motion.div>
+          <div>
+            <p className="text-sm font-semibold text-white">Cosmic Guide</p>
+            <p className="text-[10px] text-white/40">AI narrator · Online</p>
+          </div>
         </div>
         <button
           onClick={speakLast}
@@ -211,7 +239,13 @@ function CosmicGuide() {
             speaking ? 'bg-rose-500/20 text-rose-300' : 'border border-white/10 bg-white/5 text-white/70 hover:text-white'
           }`}
         >
-          {speaking ? <Square className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+          {speaking ? (
+            <motion.span animate={{ scale: [1, 1.3, 1] }} transition={{ duration: 0.5, repeat: Infinity }}>
+              <Square className="h-3 w-3" />
+            </motion.span>
+          ) : (
+            <Volume2 className="h-3 w-3" />
+          )}
           {speaking ? 'Stop' : 'Narrate'}
         </button>
       </div>
@@ -220,14 +254,20 @@ function CosmicGuide() {
         {messages.map((m, i) => (
           <motion.div
             key={i}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
             className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
+            {m.role === 'guide' && (
+              <div className="mr-2 mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic to-space-nebula">
+                <Sparkles className="h-3 w-3 text-white" />
+              </div>
+            )}
             <div
-              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
+              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-gradient-to-br from-space-cosmic to-space-nebula text-white'
+                  ? 'bg-gradient-to-br from-space-cosmic to-space-nebula text-white shadow-[0_0_20px_-5px_rgba(99,102,241,0.4)]'
                   : 'border border-white/10 bg-white/5 text-white/80'
               }`}
             >
@@ -235,13 +275,36 @@ function CosmicGuide() {
             </div>
           </motion.div>
         ))}
+        {/* Streaming message */}
+        {streamingText && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex justify-start"
+          >
+            <div className="mr-2 mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic to-space-nebula">
+              <Sparkles className="h-3 w-3 text-white" />
+            </div>
+            <div className="max-w-[80%] rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm leading-relaxed text-white/80">
+              {streamingText}
+              <motion.span
+                animate={{ opacity: [0, 1, 0] }}
+                transition={{ duration: 0.8, repeat: Infinity }}
+                className="ml-0.5 inline-block h-3 w-1.5 bg-space-gold align-middle"
+              />
+            </div>
+          </motion.div>
+        )}
         {typing && (
           <div className="flex justify-start">
+            <div className="mr-2 mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic to-space-nebula">
+              <Sparkles className="h-3 w-3 text-white" />
+            </div>
             <div className="flex gap-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  animate={{ opacity: [0.3, 1, 0.3], y: [0, -3, 0] }}
+                  animate={{ opacity: [0.3, 1, 0.3], y: [0, -4, 0] }}
                   transition={{ duration: 1, repeat: Infinity, delay: i * 0.15 }}
                   className="h-1.5 w-1.5 rounded-full bg-space-gold"
                 />
@@ -251,20 +314,39 @@ function CosmicGuide() {
         )}
       </div>
 
+      {/* Suggested questions */}
+      {messages.length <= 1 && (
+        <div className="flex flex-wrap gap-2 px-5 pb-2">
+          {suggestions.map((s) => (
+            <motion.button
+              key={s}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => send(s)}
+              className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition-colors hover:border-space-gold/30 hover:text-white"
+            >
+              {s}
+            </motion.button>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-center gap-2 border-t border-white/10 p-3">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') send(input); }}
           placeholder="Ask about a star, light, or the galaxy..."
-          className="flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-white/20 focus:outline-none"
+          className="flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-space-gold/40 focus:outline-none"
         />
-        <button
-          onClick={send}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic to-space-nebula text-white transition-transform hover:scale-105"
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={() => send(input)}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-space-cosmic to-space-nebula text-white shadow-[0_0_20px_-5px_rgba(99,102,241,0.5)]"
         >
           <Send className="h-4 w-4" />
-        </button>
+        </motion.button>
       </div>
     </GlassCard>
   );
@@ -274,90 +356,216 @@ function NasaGallery() {
   const [active, setActive] = useState(0);
   const [loaded, setLoaded] = useState<Set<number>>(new Set());
   const [errors, setErrors] = useState<Set<number>>(new Set());
+  const [fullscreen, setFullscreen] = useState(false);
 
   const handleLoad = (i: number) => setLoaded((prev) => new Set(prev).add(i));
   const handleError = (i: number) => setErrors((prev) => new Set(prev).add(i));
 
   const fallbackBg = 'linear-gradient(135deg, #0a0e23 0%, #1a1a3e 50%, #2d1b4e 100%)';
 
+  const goNext = useCallback(() => setActive((a) => (a + 1) % GALLERY.length), []);
+  const goPrev = useCallback(() => setActive((a) => (a - 1 + GALLERY.length) % GALLERY.length), []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false);
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen, goNext, goPrev]);
+
+  // Keyboard nav for main gallery
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (fullscreen) return;
+      if (e.key === 'ArrowRight') goNext();
+      if (e.key === 'ArrowLeft') goPrev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen, goNext, goPrev]);
+
+  // Preload next image
+  useEffect(() => {
+    const next = (active + 1) % GALLERY.length;
+    const img = new Image();
+    img.src = GALLERY[next].url;
+  }, [active]);
+
   return (
-    <div>
-      <div className="relative overflow-hidden rounded-3xl border border-white/10">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={active}
-            initial={{ opacity: 0, scale: 1.02 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
-            className="relative aspect-[16/10] w-full"
-          >
-            {!loaded.has(active) && !errors.has(active) && (
-              <div className="absolute inset-0 flex items-center justify-center" style={{ background: fallbackBg }}>
-                <div className="flex flex-col items-center gap-3">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-space-gold" />
-                  <p className="text-xs text-white/40">Loading image...</p>
+    <>
+      <div>
+        <div className="group relative overflow-hidden rounded-3xl border border-white/10">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.6 }}
+              className="relative aspect-[16/10] w-full"
+            >
+              {!loaded.has(active) && !errors.has(active) && (
+                <div className="absolute inset-0 flex items-center justify-center" style={{ background: fallbackBg }}>
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-space-gold" />
+                    <p className="text-xs text-white/40">Loading image...</p>
+                  </div>
                 </div>
+              )}
+              {errors.has(active) ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ background: fallbackBg }}>
+                  <ImageIcon className="h-10 w-10 text-white/20" />
+                  <p className="text-sm text-white/40">Image unavailable</p>
+                  <p className="text-xs text-white/30">{GALLERY[active].title}</p>
+                </div>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={GALLERY[active].url}
+                  alt={GALLERY[active].title}
+                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  loading="lazy"
+                  onLoad={() => handleLoad(active)}
+                  onError={() => handleError(active)}
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-space-black via-space-black/30 to-transparent" />
+              <div className="absolute bottom-0 left-0 right-0 p-6">
+                <p className="text-xs uppercase tracking-wider text-space-gold">{GALLERY[active].source}</p>
+                <h3 className="mt-1 font-display text-2xl font-semibold text-white">{GALLERY[active].title}</h3>
+                <p className="mt-1 max-w-xl text-sm text-white/70">{GALLERY[active].caption}</p>
+                <p className="mt-2 text-[10px] uppercase tracking-wider text-white/30">Credit: {GALLERY[active].credit}</p>
               </div>
-            )}
-            {errors.has(active) ? (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3" style={{ background: fallbackBg }}>
-                <ImageIcon className="h-10 w-10 text-white/20" />
-                <p className="text-sm text-white/40">Image unavailable</p>
-                <p className="text-xs text-white/30">{GALLERY[active].title}</p>
-              </div>
-            ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={GALLERY[active].url}
-                alt={GALLERY[active].title}
-                className="h-full w-full object-cover"
-                loading="lazy"
-                onLoad={() => handleLoad(active)}
-                onError={() => handleError(active)}
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-space-black via-space-black/30 to-transparent" />
-            <div className="absolute bottom-0 left-0 right-0 p-6">
-              <p className="text-xs uppercase tracking-wider text-space-gold">{GALLERY[active].source}</p>
-              <h3 className="mt-1 font-display text-2xl font-semibold text-white">{GALLERY[active].title}</h3>
-              <p className="mt-1 max-w-xl text-sm text-white/70">{GALLERY[active].caption}</p>
-              <p className="mt-2 text-[10px] uppercase tracking-wider text-white/30">Credit: {GALLERY[active].credit}</p>
-            </div>
-          </motion.div>
-        </AnimatePresence>
+
+              {/* Nav arrows */}
+              <button
+                onClick={goPrev}
+                className="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-all hover:bg-black/60 group-hover:opacity-100"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                onClick={goNext}
+                className="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-all hover:bg-black/60 group-hover:opacity-100"
+                aria-label="Next image"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+
+              {/* Fullscreen button */}
+              <button
+                onClick={() => setFullscreen(true)}
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-all hover:bg-black/60 group-hover:opacity-100"
+                aria-label="Open fullscreen"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {GALLERY.map((g, i) => (
+            <button
+              key={i}
+              onClick={() => setActive(i)}
+              className={`relative h-16 w-24 flex-shrink-0 overflow-hidden rounded-lg border transition-all ${
+                active === i ? 'border-space-gold ring-2 ring-space-gold/40' : 'border-white/10 opacity-60 hover:opacity-100'
+              }`}
+            >
+              {!loaded.has(i) && !errors.has(i) && (
+                <div className="absolute inset-0 animate-pulse" style={{ background: fallbackBg }} />
+              )}
+              {errors.has(i) ? (
+                <div className="flex h-full w-full items-center justify-center" style={{ background: fallbackBg }}>
+                  <ImageIcon className="h-4 w-4 text-white/20" />
+                </div>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={g.url}
+                  alt={g.title}
+                  className="h-full w-full object-cover transition-transform duration-300 hover:scale-110"
+                  loading="lazy"
+                  onLoad={() => handleLoad(i)}
+                  onError={() => handleError(i)}
+                />
+              )}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-        {GALLERY.map((g, i) => (
-          <button
-            key={i}
-            onClick={() => setActive(i)}
-            className={`relative h-16 w-24 flex-shrink-0 overflow-hidden rounded-lg border transition-all ${
-              active === i ? 'border-space-gold ring-2 ring-space-gold/40' : 'border-white/10 opacity-60 hover:opacity-100'
-            }`}
+
+      {/* Fullscreen lightbox */}
+      <AnimatePresence>
+        {fullscreen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-space-black/95 backdrop-blur-xl"
+            onClick={() => setFullscreen(false)}
           >
-            {!loaded.has(i) && !errors.has(i) && (
-              <div className="absolute inset-0 animate-pulse" style={{ background: fallbackBg }} />
-            )}
-            {errors.has(i) ? (
-              <div className="flex h-full w-full items-center justify-center" style={{ background: fallbackBg }}>
-                <ImageIcon className="h-4 w-4 text-white/20" />
+            <button
+              onClick={() => setFullscreen(false)}
+              className="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              aria-label="Close fullscreen"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); goPrev(); }}
+              className="absolute left-6 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              aria-label="Previous image"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); goNext(); }}
+              className="absolute right-6 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              aria-label="Next image"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </button>
+            <motion.div
+              key={active}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.4 }}
+              className="relative max-h-[85vh] max-w-[90vw]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {errors.has(active) ? (
+                <div className="flex h-[60vh] w-[80vw] flex-col items-center justify-center gap-3" style={{ background: fallbackBg }}>
+                  <ImageIcon className="h-12 w-12 text-white/20" />
+                  <p className="text-white/40">Image unavailable</p>
+                </div>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={GALLERY[active].url}
+                  alt={GALLERY[active].title}
+                  className="max-h-[85vh] max-w-[90vw] rounded-2xl object-contain"
+                />
+              )}
+              <div className="mt-4 text-center">
+                <p className="text-xs uppercase tracking-wider text-space-gold">{GALLERY[active].source}</p>
+                <h3 className="mt-1 font-display text-2xl font-semibold text-white">{GALLERY[active].title}</h3>
+                <p className="mt-1 max-w-xl mx-auto text-sm text-white/70">{GALLERY[active].caption}</p>
+                <p className="mt-3 text-[10px] uppercase tracking-wider text-white/30">
+                  {active + 1} / {GALLERY.length} · Use arrow keys to navigate · Esc to close
+                </p>
               </div>
-            ) : (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={g.url}
-                alt={g.title}
-                className="h-full w-full object-cover"
-                loading="lazy"
-                onLoad={() => handleLoad(i)}
-                onError={() => handleError(i)}
-              />
-            )}
-          </button>
-        ))}
-      </div>
-    </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 

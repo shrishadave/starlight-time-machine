@@ -103,6 +103,7 @@ const config: Config = {
         'accordion-up': 'accordion-up 0.2s ease-out',
         'fade-up': 'fade-up 0.6s ease-out',
         'scale-in': 'scale-in 0.4s ease-out',
+        'shimmer': 'shimmer 3s linear infinite',
       },
     },
   },

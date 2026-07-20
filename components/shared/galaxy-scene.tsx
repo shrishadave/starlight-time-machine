@@ -12,10 +12,9 @@ interface GalaxySceneProps {
 function GalaxyParticles({ count = 6000 }: { count?: number }) {
   const ref = useRef<THREE.Points>(null);
 
-  const { positions, colors, scales } = useMemo(() => {
+  const { positions, colors } = useMemo(() => {
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
-    const scales = new Float32Array(count);
     const innerColor = new THREE.Color('#fbbf24');
     const midColor = new THREE.Color('#818cf8');
     const outerColor = new THREE.Color('#c084fc');
@@ -23,7 +22,6 @@ function GalaxyParticles({ count = 6000 }: { count?: number }) {
 
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
-      // Spiral galaxy distribution
       const arms = 4;
       const radius = Math.pow(Math.random(), 0.5) * 8;
       const branchAngle = ((i % arms) / arms) * Math.PI * 2;
@@ -36,7 +34,6 @@ function GalaxyParticles({ count = 6000 }: { count?: number }) {
       positions[i3 + 1] = randomnessY;
       positions[i3 + 2] = Math.sin(angle) * radius + randomness * 2;
 
-      // Color by radius
       const t = radius / 8;
       const color = new THREE.Color();
       if (t < 0.3) {
@@ -49,9 +46,8 @@ function GalaxyParticles({ count = 6000 }: { count?: number }) {
       colors[i3] = color.r;
       colors[i3 + 1] = color.g;
       colors[i3 + 2] = color.b;
-      scales[i] = Math.random() * 0.5 + 0.5;
     }
-    return { positions, colors, scales };
+    return { positions, colors };
   }, [count]);
 
   useFrame((state, delta) => {
@@ -139,6 +135,81 @@ function NebulaClouds() {
   );
 }
 
+// Floating dust particles drifting through space
+function FloatingDust({ count = 300 }: { count?: number }) {
+  const ref = useRef<THREE.Points>(null);
+  const { positions, velocities } = useMemo(() => {
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      positions[i3] = (Math.random() - 0.5) * 16;
+      positions[i3 + 1] = (Math.random() - 0.5) * 8;
+      positions[i3 + 2] = (Math.random() - 0.5) * 16;
+      velocities[i3] = (Math.random() - 0.5) * 0.002;
+      velocities[i3 + 1] = (Math.random() - 0.5) * 0.001;
+      velocities[i3 + 2] = (Math.random() - 0.5) * 0.002;
+    }
+    return { positions, velocities };
+  }, [count]);
+
+  useFrame(() => {
+    if (!ref.current) return;
+    const pos = ref.current.geometry.attributes.position.array as Float32Array;
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      pos[i3] += velocities[i3];
+      pos[i3 + 1] += velocities[i3 + 1];
+      pos[i3 + 2] += velocities[i3 + 2];
+      if (Math.abs(pos[i3]) > 8) velocities[i3] *= -1;
+      if (Math.abs(pos[i3 + 1]) > 4) velocities[i3 + 1] *= -1;
+      if (Math.abs(pos[i3 + 2]) > 8) velocities[i3 + 2] *= -1;
+    }
+    ref.current.geometry.attributes.position.needsUpdate = true;
+  });
+
+  return (
+    <points ref={ref}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        size={0.02}
+        sizeAttenuation
+        color="#a5b4fc"
+        transparent
+        opacity={0.4}
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+      />
+    </points>
+  );
+}
+
+// Bloom-like glow planes for bright core
+function CoreGlow() {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame((state) => {
+    if (ref.current) {
+      const t = state.clock.elapsedTime;
+      ref.current.scale.setScalar(1 + Math.sin(t * 2) * 0.05);
+    }
+  });
+  return (
+    <mesh ref={ref} position={[0, 0, 0]}>
+      <planeGeometry args={[3, 3]} />
+      <meshBasicMaterial
+        color="#fbbf24"
+        transparent
+        opacity={0.08}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
 export function GalaxyScene({ className = '' }: GalaxySceneProps) {
   return (
     <div className={`absolute inset-0 ${className}`}>
@@ -148,9 +219,12 @@ export function GalaxyScene({ className = '' }: GalaxySceneProps) {
         gl={{ antialias: true, alpha: true }}
         style={{ background: 'transparent' }}
       >
+        <fog attach="fog" args={['#050816', 8, 25]} />
         <GalaxyParticles count={6000} />
         <BackgroundStars count={2000} />
         <NebulaClouds />
+        <FloatingDust count={300} />
+        <CoreGlow />
       </Canvas>
     </div>
   );
