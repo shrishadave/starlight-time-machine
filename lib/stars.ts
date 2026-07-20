@@ -41,7 +41,7 @@ function pos(seed: number): [number, number, number] {
 }
 
 const IMG = (id: string) =>
-  `https://images.pexels.com/photos/${id}.jpeg?auto=compress&cs=tinysrgb&w=600`;
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=600`;
 
 import { EXTRA_STARS } from './stars-extra';
 
@@ -96,7 +96,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -5.85,
     color: 'Red-orange',
     colorHex: '#ff7b4a',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('1252890'),
     facts: [
       'A red supergiant so vast that, placed at the Sun\'s position, it would engulf Jupiter.',
       'The first star ever to have its disk resolved by astronomers (in 1920).',
@@ -127,7 +127,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -7.84,
     color: 'Blue-white',
     colorHex: '#9bb8ff',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('20737598'),
     facts: [
       'The brightest star in Orion despite being designated "Beta."',
       'A blue supergiant burning through its fuel at a furious rate.',
@@ -158,7 +158,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: 0.58,
     color: 'Blue-white',
     colorHex: '#b3c8ff',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('16880957'),
     facts: [
       'Once the northern pole star (around 12,000 BCE) and will be again in ~13,700 years.',
       'The first star to be photographed, in 1850, at Harvard Observatory.',
@@ -189,7 +189,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -3.6,
     color: 'Yellow-white',
     colorHex: '#fff4c2',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('34048431'),
     facts: [
       'The current North Star — within 1° of the celestial north pole.',
       'A triple star system: a yellow supergiant and a close companion, plus a distant dwarf.',
@@ -220,7 +220,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -5.28,
     color: 'Red',
     colorHex: '#ff5a3c',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('26384108'),
     facts: [
       'Its name means "rival of Mars" — its reddish hue competes with the planet.',
       'One of the largest known stars; if placed at the Sun, it would extend past Mars.',
@@ -251,7 +251,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -0.63,
     color: 'Orange-red',
     colorHex: '#ff9d5c',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('19387101'),
     facts: [
       'The "Eye of the Bull" — the glowing red eye of Taurus.',
       'An orange giant that has exhausted the hydrogen in its core.',
@@ -282,7 +282,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: 15.6,
     color: 'Red',
     colorHex: '#ff6b4a',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('18090081'),
     facts: [
       'The closest known star to the Sun — our nearest stellar neighbor.',
       'A red dwarf too faint to see without a telescope.',
@@ -313,7 +313,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -8.38,
     color: 'Blue-white',
     colorHex: '#c8d4ff',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('32386872'),
     facts: [
       'One of the most luminous stars known — visible despite enormous distance.',
       'A blue-white supergiant that anchors the tail of the Swan.',
@@ -344,7 +344,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -0.3,
     color: 'Orange',
     colorHex: '#ffb070',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('12641341'),
     facts: [
       'The brightest star in the northern celestial hemisphere.',
       'An orange giant moving rapidly through the galaxy — a "high-velocity" star.',
@@ -375,7 +375,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: 2.22,
     color: 'White',
     colorHex: '#d8e6ff',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('21371255'),
     facts: [
       'Spins so fast (one rotation in ~9 hours) that it is noticeably oblate.',
       'The twelfth brightest star in the sky.',
@@ -406,7 +406,7 @@ export const STARS: Star[] = [
     absoluteMagnitude: -0.48,
     color: 'Yellow',
     colorHex: '#fff0a8',
-    imageUrl: IMG('110854'),
+    imageUrl: IMG('2387873'),
     facts: [
       'A quadruple star system — two giants and two red dwarfs.',
       'The third brightest star in the northern celestial hemisphere.',

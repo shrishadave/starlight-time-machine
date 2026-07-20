@@ -14,9 +14,9 @@ function pos(seed: number): [number, number, number] {
 }
 
 const IMG = (id: string) =>
-  `https://images.pexels.com/photos/${id}.jpeg?auto=compress&cs=tinysrgb&w=600`;
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=600`;
 
-const PHOTOS = ['110854', '2156', '41001', '957061', '1136986', '73910'];
+const PHOTOS = ['110854', '1252890', '20737598', '16880957', '34048431', '26384108', '19387101', '18090081', '32386872', '12641341', '21371255', '2387873', '998649', '726405', '96622', '1342026', '220201', '2168294'];
 const img = (i: number) => IMG(PHOTOS[i % PHOTOS.length]);
 
 export const EXTRA_STARS: Star[] = [
