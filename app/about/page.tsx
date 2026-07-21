@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star as StarIcon, ArrowRight, Telescope, Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Sparkles, Send, Volume2, Square, MapPin, Moon, Sun, Navigation, Cloud, Star as StarIcon, ArrowRight, Telescope, Image as ImageIcon, Maximize2, X, ChevronLeft, ChevronRight, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { FloatingNav } from '@/components/shared/floating-nav';
 import { Footer } from '@/components/shared/footer';
 import { StarField } from '@/components/shared/star-field';
@@ -569,13 +569,22 @@ function NasaGallery() {
   );
 }
 
+interface LocationInfo {
+  lat: number;
+  lon: number;
+  city: string;
+  region: string;
+  country: string;
+  countryName: string;
+}
+
 function SkyVisibility() {
-  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [location, setLocation] = useState<LocationInfo | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'located' | 'denied'>('idle');
+  const [errorMsg, setErrorMsg] = useState('');
   const [moonPhase, setMoonPhase] = useState(0);
 
   useEffect(() => {
-    // Approximate moon phase calculation
     const lp = 2551443;
     const now = Date.now() / 1000;
     const newMoon = 592500;
@@ -583,24 +592,89 @@ function SkyVisibility() {
     setMoonPhase(phase);
   }, []);
 
+  async function reverseGeocode(lat: number, lon: number): Promise<LocationInfo> {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`,
+        { headers: { 'Accept-Language': 'en' } }
+      );
+      if (!res.ok) throw new Error('geocode failed');
+      const data = await res.json();
+      const a = data.address || {};
+      const city = a.city || a.town || a.village || a.county || a.municipality || 'Unknown';
+      const region = a.state || a.region || a.province || a.county || '';
+      const countryName = a.country || '';
+      const country = (data.address?.country_code || countryName).toUpperCase();
+      return { lat, lon, city, region, country, countryName };
+    } catch {
+      return { lat, lon, city: 'Unknown', region: '', country: '', countryName: '' };
+    }
+  }
+
   function locate() {
     setStatus('loading');
-    if (!navigator.geolocation) { setStatus('denied'); return; }
+    setErrorMsg('');
+    if (!navigator.geolocation) {
+      setStatus('denied');
+      setErrorMsg('Geolocation is not supported by this browser.');
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+      async (pos) => {
+        const info = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+        setLocation(info);
         setStatus('located');
       },
-      () => setStatus('denied'),
-      { timeout: 8000 }
+      (err) => {
+        setStatus('denied');
+        if (err.code === err.PERMISSION_DENIED) {
+          setErrorMsg('Location permission denied. Please enable location access in your browser settings to see stars visible from your area.');
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          setErrorMsg('Your location could not be determined. Try again or move to an area with better signal.');
+        } else if (err.code === err.TIMEOUT) {
+          setErrorMsg('Location request timed out. Please try again.');
+        } else {
+          setErrorMsg('Unable to detect your location. Please try again.');
+        }
+      },
+      { timeout: 10000, enableHighAccuracy: false }
     );
   }
 
   const moonFraction = Math.round(moonPhase * 100);
   const moonLabel = moonPhase < 0.03 || moonPhase > 0.97 ? 'New Moon' : moonPhase < 0.5 ? 'Waxing' : moonPhase < 0.53 ? 'Full Moon' : 'Waning';
 
-  // Visible stars (just show a sample)
-  const visibleStars = ALL_STARS.slice(0, 4);
+  // Determine hemisphere and filter visible stars
+  const isSouthern = location ? location.lat < 0 : false;
+  const visibleStars = useMemo(() => {
+    if (!location) return ALL_STARS.slice(0, 5);
+    const southernConstellations = ['Crux', 'Carina', 'Centaurus', 'Scorpius'];
+    const northernConstellations = ['Ursa Minor', 'Cygnus', 'Lyra', 'Cepheus', 'Cassiopeia', 'Draco'];
+    return ALL_STARS
+      .filter((s) => {
+        if (Math.abs(location.lat) < 23.5) return true;
+        if (isSouthern) {
+          return southernConstellations.includes(s.constellation) || !northernConstellations.includes(s.constellation);
+        }
+        return northernConstellations.includes(s.constellation) || !southernConstellations.includes(s.constellation);
+      })
+      .slice(0, 5);
+  }, [location, isSouthern]);
+
+  // Approximate rise/set times based on RA-like position (simplified)
+  function approxRiseSet(star: Star) {
+    const hour = Math.abs(star.position[0] + star.position[2]) % 24;
+    const riseHour = Math.round((20 + hour * 0.5) % 24);
+    const setHour = Math.round((riseHour + 9) % 24);
+    return {
+      rise: `${String(riseHour).padStart(2, '0')}:${String(Math.round(star.position[1] * 30)).padStart(2, '0')}`,
+      set: `${String(setHour).padStart(2, '0')}:${String(Math.round(star.position[2] * 30)).padStart(2, '0')}`,
+    };
+  }
+
+  const locationLabel = location
+    ? [location.city, location.region, location.countryName].filter(Boolean).join(', ')
+    : '';
 
   return (
     <GlassCard className="p-6" glow="blue">
@@ -611,14 +685,59 @@ function SkyVisibility() {
         </div>
         <button
           onClick={locate}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/10"
+          disabled={status === 'loading'}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-white transition-all hover:bg-white/10 disabled:opacity-60"
         >
-          <MapPin className="h-3.5 w-3.5" /> {status === 'located' ? 'Located' : status === 'loading' ? 'Locating...' : 'Use my location'}
+          {status === 'loading' ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Locating...
+            </>
+          ) : status === 'located' ? (
+            <>
+              <MapPin className="h-3.5 w-3.5 text-emerald-400" /> Update location
+            </>
+          ) : (
+            <>
+              <MapPin className="h-3.5 w-3.5" /> Use my location
+            </>
+          )}
         </button>
       </div>
 
+      {/* Success message */}
+      {status === 'located' && location && (
+        <motion.div
+          initial={{ opacity: 0, y: -5 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-emerald-300">
+              Location detected: {locationLabel || 'Unknown area'}
+            </p>
+            <p className="mt-1 font-mono text-xs text-white/50">
+              {location.lat >= 0 ? '+' : ''}{location.lat.toFixed(4)}°{location.lat >= 0 ? 'N' : 'S'} ·{' '}
+              {location.lon >= 0 ? '+' : ''}{location.lon.toFixed(4)}°{location.lon >= 0 ? 'E' : 'W'} ·{' '}
+              {isSouthern ? 'Southern Hemisphere' : 'Northern Hemisphere'}
+            </p>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Error message */}
       {status === 'denied' && (
-        <p className="mt-3 text-xs text-amber-400/80">Location access denied — showing general sky information.</p>
+        <motion.div
+          initial={{ opacity: 0, y: -5 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-400" />
+          <div className="flex-1">
+            <p className="text-sm font-medium text-amber-300">Location unavailable</p>
+            <p className="mt-1 text-xs text-white/50">{errorMsg || 'Could not detect your location. Showing general sky information.'}</p>
+          </div>
+        </motion.div>
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -645,28 +764,35 @@ function SkyVisibility() {
           <div>
             <p className="text-xs uppercase tracking-wider text-white/40">Viewing quality</p>
             <p className="font-display text-lg font-semibold text-white">Good</p>
-            <p className="text-xs text-white/50">Clear skies expected</p>
+            <p className="text-xs text-white/50">
+              {location ? `Stars visible from ${isSouthern ? 'southern' : 'northern'} sky` : 'Clear skies expected'}
+            </p>
           </div>
         </div>
       </div>
 
       {/* Visible stars */}
       <div className="mt-6">
-        <p className="mb-3 text-xs uppercase tracking-wider text-white/40">Visible tonight from your location</p>
+        <p className="mb-3 text-xs uppercase tracking-wider text-white/40">
+          {location ? `Visible tonight from ${location.city || 'your location'}` : 'Featured stars to observe tonight'}
+        </p>
         <div className="space-y-2">
-          {visibleStars.map((s) => (
-            <div key={s.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.colorHex, boxShadow: `0 0 10px ${s.colorHex}` }} />
-              <div className="flex-1">
-                <p className="text-sm font-medium text-white">{s.name}</p>
-                <p className="text-xs text-white/40">{s.constellation}</p>
+          {visibleStars.map((s) => {
+            const rs = approxRiseSet(s);
+            return (
+              <div key={s.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.colorHex, boxShadow: `0 0 10px ${s.colorHex}` }} />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-white">{s.name}</p>
+                  <p className="text-xs text-white/40">{s.constellation}</p>
+                </div>
+                <div className="text-right text-xs">
+                  <p className="text-white/60">Rise {rs.rise} · Set {rs.set}</p>
+                  <p className="text-white/40">Light from {formatYear(s.lightDepartureYear)}</p>
+                </div>
               </div>
-              <div className="text-right text-xs">
-                <p className="text-white/60">Rise 21:14 · Set 06:42</p>
-                <p className="text-white/40">Direction: {s.constellationAbbr}</p>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </GlassCard>

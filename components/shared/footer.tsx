@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Star, Github, Twitter, Mail } from 'lucide-react';
+import { Star } from 'lucide-react';
 
 export function Footer() {
   return (
@@ -46,11 +46,9 @@ export function Footer() {
           <p className="text-xs text-white/40">
             Star data from SIMBAD, NASA, and ESA. Built with light from across the galaxy.
           </p>
-          <div className="flex gap-3">
-            <a href="#" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/50 transition-colors hover:text-white"><Github className="h-4 w-4" /></a>
-            <a href="#" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/50 transition-colors hover:text-white"><Twitter className="h-4 w-4" /></a>
-            <a href="#" className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/50 transition-colors hover:text-white"><Mail className="h-4 w-4" /></a>
-          </div>
+          <p className="text-xs text-white/40">
+            © {new Date().getFullYear()} Starlight Time Machine
+          </p>
         </div>
       </div>
     </footer>
