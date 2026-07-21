@@ -123,8 +123,8 @@ export async function exportStarPdf(star: Star): Promise<void> {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const margin = 42;
-  const gutter = 16;
+  const margin = 48;
+  const gutter = 32;
   const colW = (pageW - margin * 2 - gutter) / 2;
   const leftCol = margin;
   const rightCol = margin + colW + gutter;
@@ -156,10 +156,10 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.line(margin, 36, pageW - margin, 36);
 
   // ── Star image (high-resolution, aspect-ratio preserved) ──
-  const frameW = 160;
-  const frameH = 150;
+  const frameW = 185;
+  const frameH = 165;
   const imgX = pageW - margin - frameW;
-  const imgY = 50;
+  const imgY = 60;
   const innerPad = 4;
   const innerX = imgX + innerPad;
   const innerY = imgY + innerPad;
@@ -204,21 +204,17 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setLineWidth(1.5);
   doc.line(imgX + 8, imgY, imgX + frameW - 8, imgY);
 
-  // Caption below the image
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(6.5);
-  const captionColor = loaded.source === 'real' ? [120, 130, 160] : loaded.source === 'constellation' ? [120, 130, 160] : [120, 130, 160];
-  doc.setTextColor(captionColor[0], captionColor[1], captionColor[2]);
-  doc.text(loaded.caption, imgX + frameW / 2, imgY + frameH + 10, { align: 'center' });
 
   // ── Star name + designation (left column header) ──
-  let y = 54;
+  let y = 60;
+
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  const nameLines = doc.splitTextToSize(star.name, colW - frameW + gutter - 10);
-  doc.text(nameLines.slice(0, 2), leftCol, y);
-  y += nameLines.length > 1 ? 34 : 24;
+  doc.setFontSize(30);
+
+  doc.text(star.name, leftCol, y);
+
+  y += 24;
 
   doc.setTextColor(160, 170, 200);
   doc.setFont('helvetica', 'normal');
@@ -239,7 +235,8 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
   doc.text(`CONSTELLATION: ${star.constellation.toUpperCase()}`, leftCol + 8, y + 2);
-  y += 24;
+  y += 32;
+  y = Math.max(y, imgY + frameH + 16);
 
   // ── Light Travel Time banner (full width) ──
   doc.setFillColor(20, 24, 50);
@@ -253,11 +250,6 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setFontSize(16);
   doc.text(formatYear(star.lightDepartureYear), margin + 12, y + 33);
 
-  // Arrow
-  doc.setTextColor(99, 102, 241);
-  doc.setFontSize(14);
-  doc.text('→', pageW / 2 - 5, y + 27);
-
   doc.setTextColor(251, 191, 36);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
@@ -266,7 +258,7 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setFontSize(16);
   doc.text('2026 CE', pageW - margin - 12, y + 33, { align: 'right' });
 
-  y += 54;
+  y += 65;
 
   // ── Two-column layout begins ──
   const leftYStart = y;
@@ -276,7 +268,7 @@ export async function exportStarPdf(star: Star): Promise<void> {
   let ly = leftYStart;
   doc.setTextColor(251, 191, 36);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(9);
   doc.text('STELLAR PARAMETERS', leftCol, ly);
   ly += 6;
   doc.setDrawColor(50, 60, 90);
@@ -287,9 +279,9 @@ export async function exportStarPdf(star: Star): Promise<void> {
   const stats: [string, string][] = [
     ['Distance', `${star.distanceLightYears.toLocaleString()} ly`],
     ['Temperature', `${star.temperatureKelvin.toLocaleString()} K`],
-    ['Radius', `${star.radiusSolar} R\u2299`],
-    ['Mass', `${star.massSolar} M\u2299`],
-    ['Luminosity', `${star.luminositySolar.toLocaleString()} L\u2299`],
+    ['Radius', `${star.radiusSolar} R\sun`],
+    ['Mass', `${star.massSolar} M\sun`],
+    ['Luminosity', `${star.luminositySolar.toLocaleString()} L\sun`],
     ['Spectral Type', star.spectralClass],
     ['Age', `${star.ageBillionYears} Gyr`],
     ['Apparent Mag', String(star.apparentMagnitude)],
@@ -298,7 +290,7 @@ export async function exportStarPdf(star: Star): Promise<void> {
   ];
 
   stats.forEach((stat, i) => {
-    const rowH = 18;
+    const rowH = 20;
     const sy = ly + i * rowH;
 
     if (i % 2 === 0) {
@@ -317,12 +309,12 @@ export async function exportStarPdf(star: Star): Promise<void> {
     doc.text(stat[1], leftCol + colW - 6, sy + 7, { align: 'right' });
   });
 
-  ly += stats.length * 18 + 8;
+  ly += stats.length * 20 + 16;
 
   // ── LEFT COLUMN: Interesting Facts ──
   doc.setTextColor(251, 191, 36);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(9);
   doc.text('INTERESTING FACTS', leftCol, ly);
   ly += 6;
   doc.setDrawColor(50, 60, 90);
@@ -341,14 +333,15 @@ export async function exportStarPdf(star: Star): Promise<void> {
     doc.setFontSize(7.5);
     const lines = doc.splitTextToSize(fact, colW - 20);
     doc.text(lines, leftCol + 16, ly);
-    ly += lines.length * 10 + 5;
+    const factHeight = Math.max(16, lines.length * 10);
+    ly += factHeight + 10;
   });
 
   // ── RIGHT COLUMN: The Story ──
-  let ry = rightYStart;
+  let ry = rightYStart + 8;
   doc.setTextColor(251, 191, 36);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(9);
   doc.text('THE STORY IN ITS LIGHT', rightCol, ry);
   ry += 6;
   doc.setDrawColor(50, 60, 90);
@@ -360,12 +353,12 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setFontSize(8);
   const storyLines = doc.splitTextToSize(star.story, colW);
   doc.text(storyLines, rightCol, ry);
-  ry += storyLines.length * 11 + 14;
+  ry += storyLines.length * 12 + 30;
 
   // ── RIGHT COLUMN: Earth Timeline ──
   doc.setTextColor(251, 191, 36);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
+  doc.setFontSize(9);
   doc.text('EARTH, WHEN THE LIGHT LEFT', rightCol, ry);
   ry += 6;
   doc.setDrawColor(50, 60, 90);
@@ -384,7 +377,11 @@ export async function exportStarPdf(star: Star): Promise<void> {
     const meta = CATEGORY_META[evt.category];
     const catColor = hexToRgb(meta.color);
 
-    if (ry > pageH - 80) return;
+    const titleLines = doc.splitTextToSize(evt.title, colW);
+    const descLines = doc.splitTextToSize(evt.description, colW);
+    const eventHeight =14 +titleLines.length * 8 +descLines.length * 10 +18;
+
+    if (ry + eventHeight > pageH - 50) return;
 
     // Category dot
     doc.setFillColor(catColor.r, catColor.g, catColor.b);
@@ -402,13 +399,12 @@ export async function exportStarPdf(star: Star): Promise<void> {
     doc.setFontSize(6.5);
     doc.text(formatYear(evt.year), rightCol + colW, ry, { align: 'right' });
 
-    ry += 10;
+    ry += 14;
 
     // Title
     doc.setTextColor(220, 225, 240);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
-    const titleLines = doc.splitTextToSize(evt.title, colW);
     doc.text(titleLines.slice(0, 2), rightCol, ry);
     ry += titleLines.length > 1 ? 16 : 10;
 
@@ -416,9 +412,8 @@ export async function exportStarPdf(star: Star): Promise<void> {
     doc.setTextColor(150, 160, 190);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
-    const descLines = doc.splitTextToSize(evt.description, colW);
     doc.text(descLines.slice(0, 3), rightCol, ry);
-    ry += descLines.slice(0, 3).length * 9 + 8;
+    ry += descLines.slice(0, 3).length * 10 + 14;
   });
 
   // ── Footer ──
@@ -436,7 +431,7 @@ export async function exportStarPdf(star: Star): Promise<void> {
   // Center: Star ID
   doc.setTextColor(90, 100, 130);
   doc.setFontSize(6.5);
-  doc.text(`ID: ${star.id}`, pageW / 2, pageH - 22, { align: 'center' });
+  
 
   // Right: Export date/time
   doc.setTextColor(120, 130, 160);

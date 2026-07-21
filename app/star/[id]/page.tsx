@@ -31,7 +31,7 @@ export default function StarDetailPage() {
   const { play } = useSound();
 
   const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
+  const { scrollYProgress } = useScroll({offset: ['start start', 'end start']});
   const heroY = useTransform(scrollYProgress, [0, 1], [0, 150]);
   const heroScale = useTransform(scrollYProgress, [0, 1], [1, 1.15]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
