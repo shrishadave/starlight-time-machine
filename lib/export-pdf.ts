@@ -17,9 +17,10 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 
 async function fetchImageAsBase64(url: string): Promise<{ data: string; format: 'JPEG' | 'PNG' } | null> {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { mode: 'cors' });
     if (!res.ok) return null;
     const blob = await res.blob();
+    if (blob.size < 1024) return null;
     const format = blob.type.includes('png') ? 'PNG' : 'JPEG';
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -36,34 +37,86 @@ async function fetchImageAsBase64(url: string): Promise<{ data: string; format: 
   }
 }
 
-function drawStarGlow(doc: jsPDF, x: number, y: number, size: number, colorHex: string): void {
+async function getImageDimensions(data: string, format: 'JPEG' | 'PNG'): Promise<{ w: number; h: number }> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolve({ w: 1, h: 1 });
+    img.src = `data:${format === 'PNG' ? 'image/png' : 'image/jpeg'};base64,${data}`;
+  });
+}
+
+function fitWithin(w: number, h: number, maxW: number, maxH: number): { w: number; h: number } {
+  const ratio = w / h;
+  if (w / maxW > h / maxH) {
+    return { w: maxW, h: maxW / ratio };
+  }
+  return { w: maxH * ratio, h: maxH };
+}
+
+function constellationMapUrl(constellation: string): string {
+  const file = constellation.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/${file.replace(/-/g, '_')}.svg/600px-${file.replace(/-/g, '_')}.svg.png`;
+}
+
+function drawStarGlow(doc: jsPDF, x: number, y: number, w: number, h: number, colorHex: string): void {
   const rgb = hexToRgb(colorHex);
-  const cx = x + size / 2;
-  const cy = y + size / 2;
-  // Outer glow
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const radius = Math.min(w, h) / 2;
   doc.setFillColor(rgb.r, rgb.g, rgb.b);
-  doc.setGState(doc.GState({ opacity: 0.2 }));
-  doc.circle(cx, cy, size / 2, 'F');
-  // Mid glow
-  doc.setGState(doc.GState({ opacity: 0.4 }));
-  doc.circle(cx, cy, size / 3, 'F');
-  // Bright core
+  doc.setGState(doc.GState({ opacity: 0.18 }));
+  doc.circle(cx, cy, radius, 'F');
+  doc.setGState(doc.GState({ opacity: 0.35 }));
+  doc.circle(cx, cy, radius / 2, 'F');
   doc.setGState(doc.GState({ opacity: 1 }));
   doc.setFillColor(255, 255, 255);
-  doc.circle(cx, cy, size / 5, 'F');
+  doc.circle(cx, cy, radius / 4, 'F');
 }
 
-interface ImageInfo {
+interface LoadedImage {
   data: string;
   format: 'JPEG' | 'PNG';
-  w: number;
-  h: number;
+  source: 'real' | 'constellation' | 'placeholder';
+  caption: string;
 }
 
-async function loadStarImage(star: Star): Promise<ImageInfo | null> {
-  const result = await fetchImageAsBase64(star.imageUrl);
-  if (result) return { ...result, w: 0, h: 0 };
-  return null;
+async function loadStarImage(star: Star): Promise<LoadedImage> {
+  const primary = await fetchImageAsBase64(star.imageUrl);
+  if (primary) {
+    return { ...primary, source: 'real', caption: 'Real Image' };
+  }
+  const constUrl = constellationMapUrl(star.constellation);
+  const constImg = await fetchImageAsBase64(constUrl);
+  if (constImg) {
+    return { ...constImg, source: 'constellation', caption: "Constellation Map" };
+  }
+  return {
+    data: '',
+    format: 'JPEG',
+    source: 'placeholder',
+    caption: 'Image currently unavailable',
+  };
+}
+
+function drawPlaceholder(doc: jsPDF, x: number, y: number, w: number, h: number, star: Star): void {
+  doc.setFillColor(14, 18, 40);
+  doc.roundedRect(x, y, w, h, 6, 6, 'F');
+  drawStarGlow(doc, x, y, w, h, star.colorHex);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text(star.name, cx, cy - 8, { align: 'center' });
+  doc.setTextColor(160, 170, 200);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(star.constellation, cx, cy + 6, { align: 'center' });
+  doc.setTextColor(120, 130, 160);
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(6.5);
+  doc.text('Image currently unavailable', cx, cy + 22, { align: 'center' });
 }
 
 export async function exportStarPdf(star: Star): Promise<void> {
@@ -102,48 +155,68 @@ export async function exportStarPdf(star: Star): Promise<void> {
   doc.setLineWidth(0.5);
   doc.line(margin, 36, pageW - margin, 36);
 
-  // ── Star image ──
-  const imgSize = 120;
-  const imgX = pageW - margin - imgSize;
+  // ── Star image (high-resolution, aspect-ratio preserved) ──
+  const frameW = 160;
+  const frameH = 150;
+  const imgX = pageW - margin - frameW;
   const imgY = 50;
+  const innerPad = 4;
+  const innerX = imgX + innerPad;
+  const innerY = imgY + innerPad;
+  const innerW = frameW - innerPad * 2;
+  const innerH = frameH - innerPad * 2;
 
-  const imgInfo = await loadStarImage(star);
-  let hasRealImage = false;
-  if (imgInfo) {
+  const loaded = await loadStarImage(star);
+  let placedW = innerW;
+  let placedH = innerH;
+  let placedX = innerX;
+  let placedY = innerY;
+
+  if (loaded.source !== 'placeholder' && loaded.data) {
+    const dims = await getImageDimensions(loaded.data, loaded.format);
+    const fit = fitWithin(dims.w, dims.h, innerW, innerH);
+    placedW = fit.w;
+    placedH = fit.h;
+    placedX = innerX + (innerW - placedW) / 2;
+    placedY = innerY + (innerH - placedH) / 2;
+  }
+
+  // Outer rounded border (NASA dark theme)
+  doc.setFillColor(14, 18, 40);
+  doc.roundedRect(imgX, imgY, frameW, frameH, 8, 8, 'F');
+
+  if (loaded.source !== 'placeholder' && loaded.data) {
     try {
-      doc.addImage(imgInfo.data, imgInfo.format, imgX, imgY, imgSize, imgSize, undefined, 'FAST');
-      // Image border
-      doc.setDrawColor(60, 70, 100);
-      doc.setLineWidth(0.5);
-      doc.roundedRect(imgX, imgY, imgSize, imgSize, 6, 6, 'S');
-      hasRealImage = true;
+      doc.addImage(loaded.data, loaded.format, placedX, placedY, placedW, placedH, undefined, 'FAST');
     } catch {
-      // fall through to glow
+      drawPlaceholder(doc, imgX, imgY, frameW, frameH, star);
     }
-  }
-  if (!hasRealImage) {
-    // Dark rounded frame background
-    doc.setFillColor(14, 18, 40);
-    doc.roundedRect(imgX, imgY, imgSize, imgSize, 6, 6, 'F');
-    drawStarGlow(doc, imgX, imgY, imgSize, star.colorHex);
-    // Caption below the glow illustration
-    doc.setTextColor(120, 130, 160);
-    doc.setFont('helvetica', 'italic');
-    doc.setFontSize(6.5);
-    doc.text('Illustration · No image available', imgX + imgSize / 2, imgY + imgSize + 10, { align: 'center' });
   } else {
-    doc.setTextColor(120, 130, 160);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.5);
-    doc.text(`Image · ${star.name}`, imgX + imgSize / 2, imgY + imgSize + 10, { align: 'center' });
+    drawPlaceholder(doc, imgX, imgY, frameW, frameH, star);
   }
+
+  // Subtle themed border
+  doc.setDrawColor(60, 70, 100);
+  doc.setLineWidth(0.8);
+  doc.roundedRect(imgX, imgY, frameW, frameH, 8, 8, 'S');
+  // Top accent line
+  doc.setDrawColor(251, 191, 36);
+  doc.setLineWidth(1.5);
+  doc.line(imgX + 8, imgY, imgX + frameW - 8, imgY);
+
+  // Caption below the image
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(6.5);
+  const captionColor = loaded.source === 'real' ? [120, 130, 160] : loaded.source === 'constellation' ? [120, 130, 160] : [120, 130, 160];
+  doc.setTextColor(captionColor[0], captionColor[1], captionColor[2]);
+  doc.text(loaded.caption, imgX + frameW / 2, imgY + frameH + 10, { align: 'center' });
 
   // ── Star name + designation (left column header) ──
   let y = 54;
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(26);
-  const nameLines = doc.splitTextToSize(star.name, colW - imgSize + gutter - 10);
+  const nameLines = doc.splitTextToSize(star.name, colW - frameW + gutter - 10);
   doc.text(nameLines.slice(0, 2), leftCol, y);
   y += nameLines.length > 1 ? 34 : 24;
 
