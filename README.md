@@ -88,14 +88,23 @@ http://localhost:3000
 
 ## 📸 Screenshots
 
-Screenshots coming soon...
+### 🏠 Home Page
+![Home](screenshots/home.png.png)
 
-- Home Page
-- Galaxy Explorer
-- AI Cosmic Guide
-- Compare Stars
-- Timeline
-- PDF Export
+### 🌌 Galaxy Explorer
+![Galaxy Explorer](screenshots/galaxy.png.png)
+
+### 🤖 AI Cosmic Guide
+![AI Guide](screenshots/ai-guide.png.png)
+
+### ⚖️ Compare Stars
+![Compare Stars](screenshots/compare.png.png)
+
+### 🕒 Timeline
+![Timeline](screenshots/timeline.png.png)
+
+### 📄 PDF Export
+![PDF Export](screenshots/pdf-export.png.png)
 
 ---
 
